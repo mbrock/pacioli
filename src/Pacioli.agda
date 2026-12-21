@@ -16,4 +16,6 @@ open import Pacioli.Accounting public
 open import Pacioli.Ledger public
 open import Pacioli.Adequacy public
 open import Pacioli.RingBuffer public
+open import Pacioli.Custody public
+open import Pacioli.LinearBuffer public
 open import Pacioli.Examples public

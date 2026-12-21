@@ -351,21 +351,51 @@ compressor distinguishes flushing a block from finishing the stream and
 writing its footer. A file has a separate `sync` operation. Ask *which
 obligation has been discharged?* before closing the account.
 
-This suggests a small next problem for Pacioli. Prove the word equation
-and consolidation for acknowledged handoffs. Then implement the reader's
-contiguous interval and show that moving it preserves the outstanding
-word. Finally let a handoff fail between copying and acknowledgement.
-What extra record would let the two parties safely resume? The first two
-problems ask what a correct transfer preserves. The last asks **how we
-know a transfer took place**.
+## What Agda checks at each boundary
+
+[LinearBuffer](src/Pacioli/LinearBuffer.agda) keeps the initialised prefix
+as a list and `seek` as a cursor. A `Path` must match the entire buffer
+between steps. `put` needs room at the end; `get` needs enough unread
+items. `compact` recovers exactly the dead prefix (`reclaimed`). After
+compaction a previously impossible `put` can become legal.
+
+`observe` forgets the layout. It gives each path a [Flow](src/Pacioli/Custody.agda)
+from one unread word to another. With stock on hand at the start, the law
+is `before ++ received ≡ delivered ++ after`. Compaction becomes the
+identity. The theorem `observe-join` says we can split an execution at
+any step, interpret the pieces independently and compose the answers.
+Going backwards is unsafe: matching unread words alone would let us spend
+the space we could recover without ever doing the compaction.
+
+There are two ways to put the books together:
+
+* In time, `then` matches closing stock to opening stock. Agda checks both
+  identity laws and associativity. `post-then` preserves even gross amounts.
+* Across stages, `pipeline` requires the exact word delivered upstream to
+  agree with the word received downstream. `post-pipeline` preserves the
+  group element. Gross amounts can differ by the internal turnover.
+
+`interchange` connects the two. Imagine two stages and two shifts. If the
+stages agree on the handoff **in each shift**, we can close each stage's
+day and then consolidate, or consolidate each shift and then close the
+day. We get the same flow, including the order of the outside words.
+Agreement at day's end alone would not justify both calculations.
+
+In `FourSlots`, the first stage takes `abcd`, passes `ab` on, compacts and
+takes `EF`. The second passes only `a` out. Agda checks the outstanding
+word `bcdEF`, the sum `[8 // 3]` and the outside account `[6 // 1]`.
+The two accounts agree on five. Only the word tells us to deliver `b` next.
+
+The failed handoff remains open. What evidence would let the parties
+safely resume when copying succeeds but acknowledgement fails?
 
 ## Reading the implementation
 
 The traces above come from Zig 0.17.1. The two-byte limit is a test
 destination's policy. The failed handoff describes these fixed adapters,
-not a promise that all failures leave a recoverable prefix. The word
-model and the accounting interpretation are proposals here, outside the
-current Agda proofs.
+not a promise that all failures leave a recoverable prefix. The Agda
+proofs cover the sequential list model. They do not verify Zig's memory
+moves, pointer lifetimes or operating system calls.
 
 * Andrew Kelley, [Writergate](https://github.com/ziglang/zig/pull/24329),
   [the 0.15.1 release notes](https://ziglang.org/download/0.15.1/release-notes.html#Writergate)

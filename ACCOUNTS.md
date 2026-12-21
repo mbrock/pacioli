@@ -151,9 +151,10 @@ element is only one step in a longer journey from events to reports.
 Consider a different implementation, a contiguous four-byte buffer. Write
 `abcd`, then consume `ab`. There are two dead bytes, two live bytes, and
 no writable suffix. Compact `cd` to the front. Now the same two live bytes
-leave room to append two more. This is a design sketch, not a theorem about
-the ring. Compaction preserves the unread sequence but changes whether we
-can append without moving it. To preserve lifetime counts as well, carry
+leave room to append two more. [LinearBuffer](src/Pacioli/LinearBuffer.agda)
+checks this example separately from the ring. Compaction preserves the
+unread sequence but changes whether we can append without moving it.
+To preserve lifetime counts as well, carry
 the settled `[2 // 2]` in a base counter. A closing operation deserves a
 list of exactly which observations it preserves.
 
