@@ -70,6 +70,9 @@ module Custody (A : Set) where
     (b ++ v) ++ y ≡⟨ ++-assoc b v y ⟩
     b ++ (v ++ y) ∎)
 
+  pipeline-idle : ∀ x u → pipeline (idle {x}) (idle {u}) refl ≡ idle
+  pipeline-idle x u = same-flow refl refl
+
   interchange : (f : Flow x y) (g : Flow y z) (h : Flow u v) (k : Flow v w)
     (p : delivered f ≡ received h) (q : delivered g ≡ received k) →
     pipeline (f then g) (h then k) (cong₂ _++_ p q) ≡ pipeline f h p then pipeline g k q
