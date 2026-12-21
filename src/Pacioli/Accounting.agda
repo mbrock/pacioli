@@ -3,7 +3,7 @@
 module Pacioli.Accounting where
 
 open import Level using (0ℓ)
-open import Algebra.Bundles using (CommutativeMonoid; AbelianGroup; Group)
+open import Algebra.Bundles using (AbelianGroup; Group)
 import Algebra.Construct.Pointwise as Pointwise
 import Algebra.Construct.Sub.Group
 import Data.Nat.Base as ℕ
@@ -18,7 +18,6 @@ open import Pacioli.Vectors using (module NonNegativeVectors)
 module Accounting (m n : ℕ) where
 
   open NonNegativeVectors m using (Amounts; +-cancelˡ)
-  open CommutativeMonoid Amounts using () renaming (ε to 𝟘)
 
   Amount : Set
   Amount = NonNegativeVectors.Amount m
@@ -73,14 +72,17 @@ module Accounting (m n : ℕ) where
 
   swapRow : Amount → Fin n → Fin n → Row
   swapRow a debitAcct creditAcct =
-    δ debitAcct (a // 𝟘) ∙ᴿ δ creditAcct (𝟘 // a)
+    δ debitAcct (P.embed DB a) ∙ᴿ δ creditAcct (P.embed CB a)
 
   swapBalanced : ∀ a d c → Balanced (swapRow a d c)
   swapBalanced a d c = begin
-    total (δ d (a // 𝟘) ∙ᴿ δ c (𝟘 // a))         ≈⟨ ∑-distrib-+ (δ d (a // 𝟘)) (δ c (𝟘 // a)) ⟩
-    total (δ d (a // 𝟘)) ∙ᵀ total (δ c (𝟘 // a))  ≈⟨ ∙-cong (total-δ d (a // 𝟘)) (total-δ c (𝟘 // a)) ⟩
-    (a // 𝟘) ∙ᵀ (𝟘 // a)                          ≈⟨ inverseʳ (a // 𝟘) ⟩
-    εᵀ                                             ∎
+    total (swapRow a d c)           ≈⟨ ∑-distrib-+ (δ d dr) (δ c cr) ⟩
+    total (δ d dr) ∙ᵀ total (δ c cr) ≈⟨ ∙-cong (total-δ d dr) (total-δ c cr) ⟩
+    dr ∙ᵀ cr                        ≈⟨ inverseʳ dr ⟩
+    εᵀ                              ∎
+    where
+    dr = P.embed DB a
+    cr = P.embed CB a
 
   swap : Amount → Fin n → Fin n → Tx
   swap a d c = swapRow a d c , swapBalanced a d c

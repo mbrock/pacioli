@@ -100,7 +100,7 @@ In [Core](src/Pacioli/Core.agda), `embed DB` and `embed CB` are the two
 embeddings. [Completion](src/Pacioli/Completion.agda) proves `extend-hom`,
 `extends` and `unique` for either orientation. [Integers](src/Pacioli/Integers.agda)
 identifies `readℤ` with this unique extension of the inclusion of natural
-numbers into the integers. Both `readℤ` and [Vectors](src/Pacioli/Vectors.agda)’
+numbers into the integers. Both `readℤ` and its [vector counterpart](src/Pacioli/Vectors.agda)
 `readVector` are group isomorphisms for each orientation.
 
 ## A ledger encodes an equation
@@ -145,9 +145,11 @@ affected by the loan cannot distinguish the two methods.
 
 [Accounting](src/Pacioli/Accounting.agda) captures the common algebra:
 `Balanced` says a row totals zero, `Tx` pairs a row with that proof, and
-`post` adds two such rows. The formalisation does not yet distinguish a ledger
-from a transaction by type, store a journal, or prove the decoding rule for
-arbitrary partitions.
+`post` adds two such rows. [Ledger](src/Pacioli/Ledger.agda) proves that an
+equation holds exactly when its encoding balances. `postJournal` takes a
+ledger and a list of transactions and returns another balanced ledger.
+`decode-balanced` works for any classification, including one chosen after
+posting. `trialBalance?` checks raw entries without needing a classification.
 
 ## Property accounts can precede prices
 
