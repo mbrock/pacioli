@@ -386,6 +386,10 @@ takes `EF`. The second passes only `a` out. Agda checks the outstanding
 word `bcdEF`, the sum `[8 // 3]` and the outside account `[6 // 1]`.
 The two accounts agree on five. Only the word tells us to deliver `b` next.
 
+Will anyone ever get that `b`? Even if the parties agree on every
+handoff, they can agree on zero bytes forever. [The books can balance
+forever](TIME.md) asks what extra promise turns custody into settlement.
+
 The failed handoff remains open. What evidence would let the parties
 safely resume when copying succeeds but acknowledgement fails?
 

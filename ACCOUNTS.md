@@ -142,6 +142,10 @@ exactly the distinctions `SameFuture` makes. This is minimality of
 information. We could equally well store the net change and the least
 opening, or encode both numbers in one.
 
+The pair looks like a T-term. [What happens when we compose two of
+them?](TIME.md#a-zero-term-can-refuse-a-payment) A zero-term can still
+ask us to show that we have money in the till.
+
 ## The banker and the bookkeeper
 
 Our [ring buffer](src/Pacioli/RingBuffer.agda) has two limits to enforce.
