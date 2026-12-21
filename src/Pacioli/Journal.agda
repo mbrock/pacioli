@@ -1,0 +1,159 @@
+{-# OPTIONS --safe #-}
+
+module Pacioli.Journal where
+
+open import Agda.Builtin.FromString public using (fromString)
+open import Agda.Builtin.FromString using (IsString)
+open import Agda.Builtin.String using (primStringEquality)
+open import Data.Bool.Base using (Bool; true; false; T; not; _∧_)
+open import Data.Bool.ListAction using (any)
+open import Data.Fin.Base using (Fin; toℕ)
+open import Data.Integer.Base as Int using (ℤ)
+import Data.Integer.Show as Int
+open import Data.List.Base public using ([]; _∷_; _++_)
+-- A do-block builds a list in source order, for both postings and entries.
+open import Data.List.Base public using () renaming (_∷_ to _>>_; [] to end)
+open import Data.List.Base as List using (List; length; map; lookup)
+open import Data.Maybe.Base using (Maybe; just; nothing; is-just)
+open import Data.Nat.Base using (ℕ; _≡ᵇ_)
+open import Data.Product.Base using (_,_)
+open import Data.String.Base as Str using (String; padLeft; padRight)
+import Data.String.Literals as Literals
+open import Data.Unit.Base public using (tt)
+import Data.Vec.Base as Vec
+open import Relation.Nullary.Decidable.Core using (True; toWitness)
+
+open import Pacioli.Core public using (Orientation; DB; CB)
+open import Pacioli.Accounting using (module Accounting)
+open import Pacioli.Ledger using (module Bookkeeping)
+
+record Account : Set where
+  constructor account
+  field
+    name : String
+    normal : Orientation
+
+private
+  distinct : List String → Bool
+  distinct [] = true
+  distinct (x ∷ xs) = not (any (primStringEquality x) xs) ∧ distinct xs
+
+  found : ∀ {A : Set} (x : Maybe A) → T (is-just x) → A
+  found (just x) _ = x
+  found nothing ()
+
+-- A literal resolves to a position in this particular chart. Unknown names
+-- fail during type checking, before a posting can be constructed.
+record Name {A : Set} (label : A → String) (names : List A) : Set where
+  constructor named
+  field index : Fin (length names)
+open Name using (index)
+
+instance
+  text : IsString String
+  text = Literals.isString
+
+  reference : ∀ {A} {label : A → String} {names} → IsString (Name label names)
+  reference {label = label} {names} = record
+    { Constraint = λ s → T (is-just (find s))
+    ; fromString = λ s {{ok}} → named (found (find s) ok) }
+    where find = λ s → List.findIndexᵇ (λ x → primStringEquality s (label x)) names
+
+record Chart : Set where
+  constructor chart
+  field
+    accounts : List Account
+    units : List String
+    {{uniqueAccounts}} : T (distinct (map Account.name accounts))
+    {{uniqueUnits}} : T (distinct units)
+
+module Books (book : Chart) where
+  open Chart book
+
+  private
+    m = length units
+    n = length accounts
+    module A = Accounting m n
+    module B = Bookkeeping m n
+
+  AccountName Commodity : Set
+  AccountName = Name Account.name accounts
+  Commodity = Name (λ s → s) units
+
+  record Posting : Set where
+    constructor line
+    field
+      side : Orientation
+      who : AccountName
+      quantity : ℕ
+      unit : Commodity
+
+  dr cr : AccountName → ℕ → Commodity → Posting
+  dr = line DB
+  cr = line CB
+
+  private
+    row : List Posting → B.Entries
+    row [] i = A.P.εᵀ
+    row (line p a q u ∷ rest) i =
+      A.δ (index a) (A.P.embed p amount) i A.P.∙ᵀ row rest i
+      where amount = (Vec.replicate m 0) Vec.[ index u ]≔ q
+
+  record Entry : Set where
+    constructor checked
+    field
+      date description : String
+      postings : List Posting
+      balanced : A.Balanced (row postings)
+
+  -- Keep the offending entry's date and description visible in type errors.
+  BalancedEntry : String → String → List Posting → Set
+  BalancedEntry _ _ ps = True (B.trialBalance? (row ps))
+
+  transaction : (date description : String) → (ps : List Posting) →
+    {{ok : BalancedEntry date description ps}} → Entry
+  transaction date description ps {{ok}} = checked date description ps
+    (toWitness {a? = B.trialBalance? (row ps)} ok)
+
+  Journal : Set
+  Journal = List Entry
+
+  private
+    asTx : Entry → A.Tx
+    asTx (checked _ _ ps ok) = row ps , ok
+
+  close : Journal → B.Ledger
+  close journal = B.postJournal (B.ledger (λ _ → A.P.εᵀ) (A.total-ε n)) (map asTx journal)
+
+  private
+    readRow : B.Entries → Fin n → Fin m → ℤ
+    readRow = B.decode (λ i → Account.normal (lookup accounts i))
+
+  balance : Journal → AccountName → Commodity → ℤ
+  balance journal a u = readRow (B.entries (close journal)) (index a) (index u)
+
+  balances : Journal → Commodity → List String
+  balances journal u = List.tabulate λ i →
+    padRight ' ' 24 (Account.name (lookup accounts i)) Str.++ " " Str.++
+    padLeft ' ' 9 (Int.show (readRow entries i (index u))) Str.++ " " Str.++ lookup units (index u)
+    where entries = B.entries (close journal)
+
+  -- One line per transaction touching this account and commodity, even if
+  -- its postings net to zero. The last column is the running balance.
+  register : Journal → AccountName → Commodity → List String
+  register journal a u = go Int.0ℤ journal
+    where
+    touches : Posting → Bool
+    touches (line _ b _ v) =
+      (toℕ (index a) ≡ᵇ toℕ (index b)) ∧ (toℕ (index u) ≡ᵇ toℕ (index v))
+
+    go : ℤ → Journal → List String
+    go running [] = []
+    go running (checked date memo ps _ ∷ rest) with any touches ps
+    ... | false = go running rest
+    ... | true = (date Str.++ "  " Str.++ padRight ' ' 32 memo Str.++ " " Str.++
+      padLeft ' ' 9 (Int.show change) Str.++ " " Str.++ padLeft ' ' 9 (Int.show next) Str.++
+      " " Str.++ lookup units (index u)) ∷ go next rest
+      where
+      change = readRow (row ps) (index a) (index u)
+      next = running Int.+ change
