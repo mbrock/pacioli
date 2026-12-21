@@ -356,6 +356,21 @@ dates give the same result for that lot, even when an answer is missing.
 The inventory calculation runs before the handler, so a missing quote cannot
 hide a sale with no lot behind it.
 
+Now let one sale draw on several purchases, as in the `split` history in
+[Books.Trades](src/Books/Trades.agda). How many transactions took place?
+The exchange executed one sale. The wallet register has one entry for it.
+FIFO supplies two matches, each with its own cost and acquisition date.
+They share a disposal date. The unsold remainder keeps its place in the
+queue. These matches explain the entry without posting the sale twice.
+
+In general, the next question a `Reading` asks can depend on the previous
+answer. Here the dates depend only on the matches. We can therefore list
+all missing observations before valuing anything, or value one match while
+another waits for evidence. `total-agrees` extends the single-match result
+to any list of matches: agreement on their dates suffices for agreement on
+the total. A rate needed only to value unsold stock cannot affect realized
+gain.
+
 An observation has a subject, a date it applies to, a source and a time at
 which we obtained it. A correction published tomorrow can change today's
 best reconstruction of last year without changing what we knew when we
@@ -377,7 +392,7 @@ and interchange the purchase prices above. Before selling, both wallets
 contain two ETH and have spent €2,500. Even the gross debit and credit totals
 agree. After the same sale, FIFO reports 16,500 SEK in one history and
 11,000 SEK in the other. No function of those aggregate balances can return
-both answers. [Books.Trades](src/Books/Trades.agda) proves this impossibility
+both answers. [Books.TradeChecks](src/Books/TradeChecks.agda) proves this impossibility
 for the two-account exchange journal (`no-fifo-from-totals`), even if we only
 require correct answers on histories with a resolved gain. A queue of open
 lots retains a distinction that addition erases.

@@ -51,25 +51,46 @@ credits separately for each unit.
 
 ## Read the same trades two ways
 
-[Books.Trades](src/Books/Trades.agda) records one ETH per trade, in whole
-euros. The list determines FIFO order. Dates are exact lookup keys, not a
-sorting instruction. The same list produces a balanced property journal
-and a gain calculation that asks for dated exchange rates.
+[Books.Trades](src/Books/Trades.agda) contains the trades and rate snapshots.
+[Books.Exchange](src/Books/Exchange.agda) supplies the notation. Write the
+quantity and the **price per ETH** once:
+
+```agda
+split : List Trade
+split = do
+  on "2025-01-10" buy  2 ETH at 1000 EUR
+  on "2025-03-15" buy  3 ETH at 1500 EUR
+  on "2025-06-12" sell 4 ETH at 1300 EUR
+  end
+```
+
+The wallet register shows **one sale**. The FIFO statement shows **two
+matches**: all of January's purchase and two units from March. The remaining
+unit keeps its March date and price. List order decides which lot goes first,
+even on the same day. Dates select rates by exact match.
 
 Run `agda -I src/Books/Trades.agda` and try:
 
 ```agda
-register (journal trades) "wallet" "ETH"
-report rates trades
-report rates sold-out
-report with-march sold-out
+register (journal split) "wallet" "ETH"
+missingRates rates split
+statement rates split
+statement with-march split
+report with-march split
 ```
 
-The register ends at 1 ETH. The first sale realizes 1,630,000 öre (16,300 SEK)
-and leaves the March lot open. Selling that lot too needs the missing March
-quote. Supply it and the two sales net 4,550 SEK. The example uses invented
-rates in öre per euro and excludes fees and partial lots. It makes no network
-requests. See [the calculation](FOUNDATIONS.md#a-sale-needs-two-readings).
+The first snapshot lacks the March rate. You can still see January's gain
+of 6,200 SEK. Supply March's quote and the second match shows a loss of
+5,900 SEK, leaving **300 SEK** net. `statement` prints kronor; `report`
+returns the open lots and the exact gain in öre for further calculations.
+`missingRates` lists each missing date once. Try `missingRates rates trades`
+on the [smaller example](FOUNDATIONS.md#a-sale-needs-two-readings): its
+March lot is untouched, so nothing is missing.
+
+The example uses positive whole ETH quantities, whole euro prices and
+invented rates in öre per euro. It excludes fees and makes no network
+requests. The journal records changes from zero, so a negative euro balance
+shows net spending. Only FIFO checks whether you had enough ETH to sell.
 
 ## Setup
 
