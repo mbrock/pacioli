@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb: installs the official static Agda binary and registers
+# the vendored standard library. nixpkgs lags behind Agda releases, so the orb
+# skips Nix and uses the release tarball directly.
+set -euo pipefail
+
+AGDA_VERSION=2.9.0
+AGDA_SHA256=a9f9b19dc911b363e97f7f7938ae642d02e814f71d2e1eec5428825f1aede786
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+bin_dir="$HOME/.local/bin"
+agda_dir="$HOME/.config/agda"
+
+step() { echo "==> $*"; }
+
+step "Agda $AGDA_VERSION"
+if [[ "$("$bin_dir/agda" --numeric-version 2>/dev/null || true)" != "$AGDA_VERSION" ]]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL --retry 3 -o "$tmp/agda.tar.xz" \
+    "https://github.com/agda/agda/releases/download/v$AGDA_VERSION/Agda-v$AGDA_VERSION-linux.tar.xz"
+  echo "$AGDA_SHA256  $tmp/agda.tar.xz" | sha256sum -c --quiet
+  tar -xJf "$tmp/agda.tar.xz" -C "$tmp"
+  mkdir -p "$bin_dir"
+  install -m 755 "$tmp/agda" "$bin_dir/agda"
+fi
+"$bin_dir/agda" --version | head -1
+
+step "Agda libraries"
+mkdir -p "$agda_dir"
+printf '%s\n%s\n' \
+  "$repo_root/pacioli.agda-lib" \
+  "$repo_root/vendor/agda-stdlib/standard-library.agda-lib" \
+  > "$agda_dir/libraries"
+printf '%s\n' pacioli > "$agda_dir/defaults"
+
+# Type-check once so the snapshot carries the stdlib interface files. A type
+# error in work in progress should not fail the orb.
+step "Type-check (warms _build caches)"
+time make -C "$repo_root" AGDA="$bin_dir/agda" || echo "warning: type-check failed" >&2
