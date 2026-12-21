@@ -5,7 +5,7 @@ module Pacioli.Settlement where
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (++-monoid; ++-assoc; ++-identityʳ; ++-cancelˡ;
   ++-conicalˡ; ++-conicalʳ; ∷-injective; length-++; length-++-≤ˡ)
-open import Data.Nat.Base using (ℕ; suc; _≤_; _<_; z≤n; s≤s; _≤′_; ≤′-refl; ≤′-step)
+open import Data.Nat.Base using (ℕ; suc; _⊔_; _≤_; _<_; z≤n; s≤s; _≤′_; ≤′-refl; ≤′-step)
 import Data.Nat.Properties as ℕ
 open import Data.Product.Base using (∃; _×_; _,_)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -85,6 +85,16 @@ module Settlement (A : Set) where
     prefix (a ∷ x) (b ∷ y) eq (s≤s le) with ∷-injective eq
     ... | refl , rest = prepend (a ∷ []) (prefix x y rest le)
 
+  -- A later tick that serves a nonempty queue suffices. If the queue
+  -- has emptied meanwhile, some earlier tick must already have served it.
+  opportunity : ∀ r → i ≤′ j → AtLeast 1 (held r i) →
+    (AtLeast 1 (held r j) → AtLeast 1 (delivered (tick r j))) →
+    EventuallyDelivers r i (AtLeast 1)
+  opportunity {i} {j} r p due ready with ℕ.<-≤-connex 0 (length (delivered (window r p)))
+  ... | inj₁ done = j , p , done
+  ... | inj₂ short = suc j , ≤′-step p , one-more r p (≤′-step ≤′-refl) {0} z≤n
+    (ready (outstanding (window r p) (ℕ.≤-<-trans short due)))
+
   settlement : ∀ {r} → Responsive r → Settles r
   settlement {r} live i with serve r live i (length (held r i)) ℕ.≤-refl
   ... | j , p , enough = j , p , prefix (held r i) (delivered (window r p)) (fifo (window r p)) enough
@@ -109,10 +119,28 @@ module Settlement (A : Set) where
       in trans (cong (x ++_) (++-conicalˡ rest y empty)) (++-identityʳ x) ,
          ++-conicalʳ rest y empty
 
+  remainder : ∀ r → Closed r i → (p : i ≤′ j) →
+    held r i ≡ delivered (window r p) ++ held r j
+  remainder {i} r closed p = trans
+    (sym (trans (cong (held r i ++_) (closed-window r closed p)) (++-identityʳ (held r i))))
+    (fifo (window r p))
+
   drain : ∀ {r} → Settles r → ∀ i → Closed r i → ∃ λ j → ∃ λ (p : i ≤′ j) →
     delivered (window r p) ≡ held r i × held r j ≡ []
   drain {r} paid i closed with paid i
   ... | j , p , served = j , p , exact (window r p) (closed-window r closed p) served
+
+  -- Once closed and empty, the queue stays empty. Look from any cut i
+  -- to the later of i and j: even the intervening receipts were delivered.
+  drained : ∀ r j → Closed r j → held r j ≡ [] → Settles r
+  drained r j closed empty i = i ⊔ j , p , suffix (received f)
+    (trans (fifo f) (trans (cong (delivered f ++_) clear) (++-identityʳ _)))
+    where
+    p = ℕ.≤⇒≤′ (ℕ.m≤m⊔n i j)
+    q = ℕ.≤⇒≤′ (ℕ.m≤n⊔m i j)
+    f = window r p
+    clear : held r (i ⊔ j) ≡ []
+    clear = ++-conicalʳ (delivered (window r q)) _ (trans (sym (remainder r closed q)) empty)
 
   module Pipeline (up down : Run)
     (ack : ∀ i → delivered (tick up i) ≡ received (tick down i)) where

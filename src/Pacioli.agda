@@ -21,4 +21,5 @@ open import Pacioli.Custody public
 open import Pacioli.Settlement public
 open import Pacioli.LinearBuffer public
 open import Pacioli.BufferTime public
+open import Pacioli.WriteLoop public
 open import Pacioli.Examples public
