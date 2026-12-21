@@ -7,11 +7,15 @@ open import Algebra.Core using (Op₁; Op₂)
 open import Algebra.Bundles using (CommutativeMonoid; AbelianGroup)
 open import Algebra.Structures using (IsAbelianGroup)
 import Algebra.Definitions as Def
+import Algebra.Morphism.Structures as Morphism
+import Algebra.Morphism.Construct.Composition as Compose
 open import Relation.Binary.Core using (Rel)
 open import Relation.Binary.Definitions using (Reflexive; Symmetric; Transitive)
 open import Relation.Binary.Structures using (IsEquivalence)
 import Data.Parity.Base as ℙ
 open import Data.Parity.Base using (Parity; 0ℙ; 1ℙ)
+open import Data.Parity.Base public using ()
+  renaming (Parity to Orientation; 0ℙ to DB; 1ℙ to CB)
 open import Data.Product.Base using (_,_)
 
 private
@@ -29,9 +33,8 @@ open T-Account public
 -- Given a commutative monoid (Amounts, ∙, ε) in which ∙ is left-
 -- cancellative, the T-accounts over it form an abelian group.
 --
--- The Pacioli group has neither positive nor negative values. There
--- are instead two dual isomorphisms with the integers, equally valid,
--- representing debit-positive and credit-positive interpretations.
+-- Reversal gives inverses without choosing a positive side. For natural
+-- amounts, the debit and credit readings give dual isomorphisms to ℤ.
 
 module Pacioli
   {c ℓ} (CM : CommutativeMonoid c ℓ)  (open CommutativeMonoid CM)
@@ -187,3 +190,59 @@ module Pacioli
     ; _⁻¹ = _⁻¹ᵀ
     ; isAbelianGroup = isAbelianGroup
     }
+
+  module Auto = Morphism.GroupMorphisms
+    (AbelianGroup.rawGroup abelianGroup) (AbelianGroup.rawGroup abelianGroup)
+
+  polarize-cong : ∀ p {x y} → x ≈ᵀ y → polarize p x ≈ᵀ polarize p y
+  polarize-cong DB eq = eq
+  polarize-cong CB eq = ⁻¹ᵀ-cong eq
+
+  polarize-inverse : ∀ p x → polarize p (x ⁻¹ᵀ) ≈ᵀ (polarize p x ⁻¹ᵀ)
+  polarize-inverse DB x = ≈ᵀ-refl
+  polarize-inverse CB x = ≈ᵀ-refl
+
+  polarize-zero : ∀ p → polarize p εᵀ ≈ᵀ εᵀ
+  polarize-zero DB = ≈ᵀ-refl
+  polarize-zero CB = ≈ᵀ-refl
+
+  polarize-iso : ∀ p → Auto.IsGroupIsomorphism (polarize p)
+  polarize-iso p = record
+    { isGroupMonomorphism = record
+      { isGroupHomomorphism = record
+        { isMonoidHomomorphism = record
+          { isMagmaHomomorphism = record
+            { isRelHomomorphism = record { cong = polarize-cong p }
+            ; homo = polarize-hom p }
+          ; ε-homo = polarize-zero p }
+        ; ⁻¹-homo = polarize-inverse p }
+      ; injective = λ {x} {y} eq → ≈ᵀ-trans (≈ᵀ-sym (polarize-involutive p x))
+          (≈ᵀ-trans (polarize-cong p eq) (polarize-involutive p y)) }
+    ; surjective = λ x → polarize p x , λ eq →
+        ≈ᵀ-trans (polarize-cong p eq) (polarize-involutive p x) }
+
+  embed : Orientation → Carrier → T-Account Carrier
+  embed p a = polarize p (a // ε)
+
+  module Entry = Morphism.MonoidMorphisms rawMonoid (AbelianGroup.rawMonoid abelianGroup)
+
+  debit-mono : Entry.IsMonoidMonomorphism (embed DB)
+  debit-mono = record
+    { isMonoidHomomorphism = record
+      { isMagmaHomomorphism = record
+        { isRelHomomorphism = record { cong = λ eq → ∙-congʳ eq }
+        ; homo = λ a b → ∙-congˡ (identityˡ ε) }
+      ; ε-homo = ≈ᵀ-refl }
+    ; injective = ∙-cancelʳ ε _ _ }
+
+  embed-mono : ∀ p → Entry.IsMonoidMonomorphism (embed p)
+  embed-mono p = Compose.isMonoidMonomorphism ≈ᵀ-trans debit-mono
+    (Auto.IsGroupIsomorphism.isMonoidMonomorphism (polarize-iso p))
+
+  decompose : ∀ a b → (a // b) ≈ᵀ (embed DB a ∙ᵀ embed CB b)
+  decompose a b = ∙-cong (sym (identityʳ a)) (identityˡ b)
+
+  oriented-decomposition : ∀ p a b →
+    polarize p (a // b) ≈ᵀ (embed p a ∙ᵀ (embed p b ⁻¹ᵀ))
+  oriented-decomposition DB a b = decompose a b
+  oriented-decomposition CB a b = ⁻¹ᵀ-cong (decompose a b)

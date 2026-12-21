@@ -16,9 +16,11 @@ open import Data.Nat.Base using (ℕ)
 import Data.Integer.Base as ℤ
 import Data.Integer.Properties as ℤ
 import Data.Integer.Tactic.RingSolver as ℤRing
+open import Data.Vec.Base as Vec using (Vec; []; _∷_)
 open import Data.Vec.Functional as V using (Vector)
 open import Data.Fin.Base using (Fin; zero; suc)
 
+open import Pacioli.Core using (_//_; DB; CB)
 import Pacioli.Vectors as Vectors
 
 module VectorIntegerReading (m : ℕ) where
@@ -103,6 +105,62 @@ module VectorIntegerReading (m : ℕ) where
   valuation-fromℤᵛ : ∀ prices position →
     valuation prices (fromℤᵛ position) ≡ dot prices position
   valuation-fromℤᵛ prices position = dot-congʳ prices (toℤᵛ-fromℤᵛ position)
+
+  -- Price the two sides without cancelling quantities or choosing a sign.
+  dotℕ : ∀ {n} → Vector ℕ n → Vec ℕ n → ℕ
+  dotℕ prices [] = 0
+  dotℕ prices (x ∷ xs) = prices zero ℕ.* x ℕ.+ dotℕ (V.tail prices) xs
+
+  unsignedValuation : Vector ℕ m → T → S.T
+  unsignedValuation prices (a // b) = dotℕ prices a // dotℕ prices b
+
+  liftPrices : ∀ {n} → Vector ℕ n → Vector ℤ.ℤ n
+  liftPrices prices i = ℤ.+ prices i
+
+  private
+    liftAmount : ∀ {n} → Vec ℕ n → Vector ℤ.ℤ n
+    liftAmount xs i = ℤ.+ Vec.lookup xs i
+
+    lift-dotℕ : ∀ {n} (prices : Vector ℕ n) (xs : Vec ℕ n) →
+      ℤ.+ dotℕ prices xs ≡ dot (liftPrices prices) (liftAmount xs)
+    lift-dotℕ prices [] = ≡-refl
+    lift-dotℕ prices (x ∷ xs) = ≡-trans
+      (ℤ.pos-+ (prices zero ℕ.* x) (dotℕ (V.tail prices) xs))
+      (cong₂ ℤ._+_ (ℤ.pos-* (prices zero) x) (lift-dotℕ (V.tail prices) xs))
+
+  unsignedValuation-debit : ∀ prices account →
+    S.toℤ (unsignedValuation prices account) ≡ valuation (liftPrices prices) account
+  unsignedValuation-debit prices (a // b) = ≡-trans
+    (S.toℤ-diff (dotℕ prices a) (dotℕ prices b))
+    (≡-trans (cong₂ ℤ._-_ (lift-dotℕ prices a) (lift-dotℕ prices b))
+      (≡-sym (≡-trans
+        (dot-congʳ p (λ i → S.toℤ-diff (Vec.lookup a i) (Vec.lookup b i)))
+        (≡-trans (dot-distribʳ p (liftAmount a) (λ i → ℤ.- liftAmount b i))
+          (cong (λ z → dot p (liftAmount a) ℤ.+ z) (dot-negʳ p (liftAmount b)))))))
+    where p = liftPrices prices
+
+  read-valuation : ∀ p prices account →
+    S.readℤ p (unsignedValuation prices account) ≡ dot (liftPrices prices) (readVector p account)
+  read-valuation DB prices account = unsignedValuation-debit prices account
+  read-valuation CB prices account = unsignedValuation-debit prices (account P.⁻¹ᵀ)
+
+  unsignedValuation-cong : ∀ prices x y → x P.≈ᵀ y →
+    unsignedValuation prices x S.P.≈ᵀ unsignedValuation prices y
+  unsignedValuation-cong prices x y x≈y = S.toℤ-injective (f x) (f y)
+    (≡-trans (unsignedValuation-debit prices x)
+      (≡-trans (valuation-cong (liftPrices prices) x y x≈y)
+        (≡-sym (unsignedValuation-debit prices y))))
+    where f = unsignedValuation prices
+
+  unsignedValuation-homo : ∀ prices x y →
+    unsignedValuation prices (x P.∙ᵀ y) S.P.≈ᵀ
+      unsignedValuation prices x S.P.∙ᵀ unsignedValuation prices y
+  unsignedValuation-homo prices x y = S.toℤ-injective (f (x P.∙ᵀ y)) (f x S.P.∙ᵀ f y)
+    (≡-trans (unsignedValuation-debit prices (x P.∙ᵀ y))
+      (≡-trans (valuation-homo (liftPrices prices) x y)
+        (≡-sym (≡-trans (S.toℤ-homo (f x) (f y))
+          (cong₂ ℤ._+_ (unsignedValuation-debit prices x) (unsignedValuation-debit prices y))))))
+    where f = unsignedValuation prices
 
   module ValuationGroup (prices : IntVector) = Morphism.GroupMorphisms
     (AbelianGroup.rawGroup P.abelianGroup)

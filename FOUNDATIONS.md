@@ -96,11 +96,12 @@ sides of the cross-sum equation. In that setting the map from amounts need
 not be injective. Here cancellation lets us drop that summand and makes both
 maps embeddings.
 
-In Agda, `polarize` in [Core](src/Pacioli/Core.agda) acts by identity or
-reversal. [Integers](src/Pacioli/Integers.agda) and [Vectors](src/Pacioli/Vectors.agda)
-prove the debit isomorphisms `toℤ` and `toℤᵛ`. Precomposing with reversal gives
-the credit readings. The two universal extensions above are a mathematical
-argument here, not yet an Agda theorem.
+In [Core](src/Pacioli/Core.agda), `embed DB` and `embed CB` are the two
+embeddings. [Completion](src/Pacioli/Completion.agda) proves `extend-hom`,
+`extends` and `unique` for either orientation. [Integers](src/Pacioli/Integers.agda)
+identifies `readℤ` with this unique extension of the inclusion of natural
+numbers into the integers. Both `readℤ` and [Vectors](src/Pacioli/Vectors.agda)’
+`readVector` are group isomorphisms for each orientation.
 
 ## A ledger encodes an equation
 
@@ -166,11 +167,10 @@ without changing the property ledger.
 
 For nonnegative integral prices `p`, we can value each side separately:
 `[X // Y] ↦ [p · X // p · Y]`. This keeps us in double-sided accounts.
-[Valuation](src/Pacioli/Valuation.agda) takes another route: `valuation` reads
-the signed vector first, then computes `p · (X − Y)`. The two routes agree
-under the debit reading because `p · X − p · Y = p · (X − Y)`. The code proves
-linearity in prices and positions; the direct map between T-accounts and this
-comparison remain to be formalised.
+[Valuation](src/Pacioli/Valuation.agda) implements this as `unsignedValuation`.
+The other route reads the signed vector first, then takes the dot product.
+For the debit reading the comparison is `p · X − p · Y = p · (X − Y)`.
+The theorem `read-valuation` proves agreement for either reading.
 
 ## Reading Ellerman
 

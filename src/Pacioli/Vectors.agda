@@ -8,6 +8,7 @@ open import Algebra.Bundles using (CommutativeMonoid; AbelianGroup)
 import Algebra.Definitions as Def
 import Algebra.Construct.Pointwise as Pointwise
 import Algebra.Morphism.Structures as Morphism
+import Algebra.Morphism.Construct.Composition as Compose
 open import Relation.Binary.PropositionalEquality.Core
   using (_≡_; cong; cong₂)
   renaming (refl to ≡-refl; sym to ≡-sym; trans to ≡-trans)
@@ -181,3 +182,21 @@ module VectorIntegerReading (m : ℕ) where
       }
     ; surjective = toℤᵛ-surjective
     }
+
+  readVector : Orientation → T → IntVector
+  readVector p x = toℤᵛ (P.polarize p x)
+
+  reading-iso : ∀ p → ToℤᵛGroup.IsGroupIsomorphism (readVector p)
+  reading-iso p = Compose.isGroupIsomorphism (AbelianGroup.trans IntVectorGroup)
+    (P.polarize-iso p) isToℤᵛGroupIsomorphism
+
+  encodeVector : Orientation → IntVector → T
+  encodeVector p x = P.polarize p (fromℤᵛ x)
+
+  read-encode : ∀ p x i → readVector p (encodeVector p x) i ≡ x i
+  read-encode p x i = ≡-trans
+    (toℤᵛ-cong _ _ (P.polarize-involutive p (fromℤᵛ x)) i) (toℤᵛ-fromℤᵛ x i)
+
+  encode-read : ∀ p x → encodeVector p (readVector p x) P.≈ᵀ x
+  encode-read p x = ToℤᵛGroup.IsGroupIsomorphism.injective (reading-iso p)
+    (read-encode p (readVector p x))

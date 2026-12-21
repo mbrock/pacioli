@@ -4,9 +4,10 @@ module Pacioli.Integers where
 
 open import Algebra.Bundles using (AbelianGroup)
 import Algebra.Morphism.Structures as Morphism
+import Algebra.Morphism.Construct.Composition as Compose
 open import Relation.Binary.PropositionalEquality.Core
   using (_≡_; cong; cong₂)
-  renaming (sym to ≡-sym; trans to ≡-trans)
+  renaming (refl to ≡-refl; sym to ≡-sym; trans to ≡-trans)
 import Data.Nat.Base as ℕ
 open import Data.Nat.Base using (ℕ)
 import Data.Nat.Properties as ℕ
@@ -19,6 +20,7 @@ open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Product.Base using (_,_; Σ-syntax)
 
 open import Pacioli.Core
+open import Pacioli.Completion
 open import Pacioli.Reduction
 
 module ScalarIntegerReading where
@@ -172,3 +174,28 @@ module ScalarIntegerReading where
       }
     ; surjective = toℤ-surjective
     }
+
+  readℤ : Orientation → T → ℤ.ℤ
+  readℤ p x = toℤ (P.polarize p x)
+
+  reading-iso : ∀ p → ToℤGroup.IsGroupIsomorphism (readℤ p)
+  reading-iso p = Compose.isGroupIsomorphism ≡-trans (P.polarize-iso p) isToℤGroupIsomorphism
+
+  module C = Completion ℕ.+-0-commutativeMonoid ℕ.+-cancelˡ-≡ ℤ.+-0-abelianGroup
+
+  inclusion : C.Source.IsMonoidHomomorphism (ℤ.+_)
+  inclusion = record
+    { isMagmaHomomorphism = record
+      { isRelHomomorphism = record { cong = cong (ℤ.+_) }
+      ; homo = ℤ.pos-+ }
+    ; ε-homo = ≡-refl }
+
+  module Signed = C.Extension (ℤ.+_) inclusion
+
+  reading-extends : ∀ p a → readℤ p (P.embed p a) ≡ ℤ.+ a
+  reading-extends p a = ≡-trans
+    (toℤ-cong _ (a // 0) (P.polarize-involutive p (a // 0))) (toℤ-fromℤ (ℤ.+ a))
+
+  reading-universal : ∀ p x → readℤ p x ≡ Signed.extend p x
+  reading-universal p = Signed.unique p (readℤ p)
+    (ToℤGroup.IsGroupIsomorphism.isGroupHomomorphism (reading-iso p)) (reading-extends p)

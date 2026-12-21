@@ -7,6 +7,7 @@
 module Pacioli where
 
 open import Pacioli.Core public
+open import Pacioli.Completion public
 open import Pacioli.Reduction public hiding (ℕ-∸-⊓)
 open import Pacioli.Integers public
 open import Pacioli.Vectors public using (module NonNegativeVectors)
