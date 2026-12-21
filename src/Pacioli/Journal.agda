@@ -24,7 +24,6 @@ import Data.Vec.Base as Vec
 open import Relation.Nullary.Decidable.Core using (True; toWitness)
 
 open import Pacioli.Core public using (Orientation; DB; CB)
-open import Pacioli.Core using (credit)
 open import Pacioli.Accounting using (module Accounting)
 open import Pacioli.Ledger using (module Bookkeeping)
 open import Pacioli.Solvency using (module Liquidity)
@@ -139,7 +138,7 @@ module Books (book : Chart) where
 
   -- Extra stock needed before the first entry to avoid an overdraft.
   minimumOpening : Journal → AccountName → Commodity → ℕ
-  minimumOpening journal a u = credit (Liquidity.profile (map (movement a u) journal))
+  minimumOpening journal a u = Liquidity.opening (map (movement a u) journal)
 
   balances : Journal → Commodity → List String
   balances journal u = List.tabulate λ i →

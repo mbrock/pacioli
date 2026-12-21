@@ -233,10 +233,11 @@ module Solvency where
 module Liquidity where
   open import Data.Integer.Base as ℤ using (ℤ; +_; -[1+_]; +≤+)
   import Data.Integer.Properties as ℤ
-  open import Data.List.Base using (List; []; _∷_)
+  open import Data.List.Base using (List; []; _∷_; _++_)
   open import Data.List.Relation.Unary.All using (All; []; _∷_)
   open import Data.List.Scans.Base using (scanl)
-  open import Data.Nat.Base using (z≤n; s≤s)
+  open import Data.Nat.Base using (z≤n; s≤s; _⊔_)
+  open import Pacioli.Adequacy using (module Futures)
   open import Pacioli.Integers using (module ScalarIntegerReading)
   open ScalarIntegerReading using (fromℤ)
   open Solvency
@@ -245,6 +246,9 @@ module Liquidity where
   profile : List ℤ → Profile
   profile [] = P.εᵀ
   profile (δ ∷ rest) = fromℤ δ ▷ profile rest
+
+  opening : List ℤ → ℕ
+  opening ds = credit (profile ds)
 
   private
     payment : ∀ x d n → (d + n ≤ x) ⇔ (+ n ℤ.≤ x ℤ.⊖ d)
@@ -261,7 +265,7 @@ module Liquidity where
       (λ { (+≤+ ok) → ℕ.m≤n+o⇒m∸n≤o n a ok })
 
   -- Independently run the register forwards, including the opening cut.
-  no-overdraft : ∀ ds b → (+ credit (profile ds) ℤ.≤ b) ⇔
+  no-overdraft : ∀ ds b → (+ opening ds ℤ.≤ b) ⇔
     All (ℤ.0ℤ ℤ.≤_) (scanl ℤ._+_ b ds)
   no-overdraft [] b = mk⇔ (λ ok → ok ∷ []) (λ { (ok ∷ []) → ok })
   no-overdraft (δ ∷ ds) -[1+ x ] = mk⇔ (λ ()) (λ { (() ∷ _) })
@@ -269,5 +273,46 @@ module Liquidity where
     (λ { (+≤+ ok) → +≤+ z≤n ∷ Tail.to (First.to ok) })
     (λ { (_ ∷ rest) → +≤+ (First.from (Tail.from rest)) })
     where
-    module First = Equivalence (step x δ (credit (profile ds)))
+    module First = Equivalence (step x δ (opening ds))
     module Tail = Equivalence (no-overdraft ds (+ x ℤ.+ δ))
+
+  profile-++ : ∀ h k → profile (h ++ k) ≡ profile h ▷ profile k
+  profile-++ [] k = sym (▷-identityˡ (profile k))
+  profile-++ (δ ∷ h) k rewrite profile-++ h k = sym (▷-assoc (fromℤ δ) (profile h) (profile k))
+
+  private
+    withdraw : ∀ n → fromℤ (ℤ.- (+ n)) ≡ (0 // n)
+    withdraw 0 = refl
+    withdraw (suc n) = refl
+
+  -- Every profile has a two-line representative: pay b, then receive a.
+  realise : ∀ a b → profile (ℤ.- (+ b) ∷ + a ∷ []) ≡ (a // b)
+  realise a b = trans (cong₂ _▷_ (withdraw b) (▷-identityʳ (a // 0)))
+    (cong₂ _//_ (ℕ.+-identityʳ a) (ℕ.+-identityʳ b))
+
+  module Funding = Futures opening
+
+  private
+    probe : ∀ h n → opening (h ++ ℤ.- (+ n) ∷ []) ≡ need (profile h) n
+    probe h n = cong credit (trans (profile-++ h (ℤ.- (+ n) ∷ []))
+      (cong (profile h ▷_) (trans (▷-identityʳ (fromℤ (ℤ.- (+ n)))) (withdraw n))))
+
+    -- If today's requirements agree, withdraw the larger closing stock.
+    -- Neither subtraction truncates, so equal shortfalls force equal stocks.
+    separate : ∀ p q → credit p ≡ credit q →
+      need p (debit p ⊔ debit q) ≡ need q (debit p ⊔ debit q) → p ≡ q
+    separate (a // b) (c // .b) refl eq = cong (_// b) (ℕ.∸-cancelˡ-≡
+      (ℕ.m≤m⊔n a c) (ℕ.m≤n⊔m a c) (ℕ.+-cancelˡ-≡ b _ _ eq))
+
+  -- Exactly the distinctions needed to resume the opening-balance query.
+  same-future : ∀ h k → (profile h ≡ profile k) ⇔ Funding.SameFuture h k
+  same-future h k = mk⇔ forward backward
+    where
+    forward : profile h ≡ profile k → Funding.SameFuture h k
+    forward eq u = cong credit (trans (profile-++ h u)
+      (trans (cong (_▷ profile u) eq) (sym (profile-++ k u))))
+
+    backward : Funding.SameFuture h k → profile h ≡ profile k
+    backward same = separate (profile h) (profile k) (Funding.answers {h} {k} same)
+      (trans (sym (probe h n)) (trans (same (ℤ.- (+ n) ∷ [])) (probe k n)))
+      where n = debit (profile h) ⊔ debit (profile k)

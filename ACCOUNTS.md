@@ -111,9 +111,40 @@ fixed rates we would also carry the running gain. Allow corrections to old
 rates and we may need to reopen the calculation of already sold lots.
 What counts as a future event belongs in the specification.
 
+## One more withdrawal suffices
+
+Here is a question for which we can find the exact record. Given a cash
+register, how much did we need in the till at opening to honour every
+payment? Allow any finite sequence of receipts and payments tomorrow.
+We will ask the question again, still counting from the original opening.
+
+| Today | Least opening | Left from that opening | Least opening if we pay 7 tomorrow |
+| --- | ---: | ---: | ---: |
+| Pay 4, receive 7 | 4 | 7 | 4 |
+| Pay 4, receive 2 | 4 | 2 | 9 |
+| Receive 1, pay 5, receive 7 | 4 | 7 | 4 |
+
+Saving 4 alone fails. Save **what we needed and what it left us**.
+The first and third histories leave 7. Any extra money at opening will
+still be there too. No future sequence of payments and receipts can
+separate these two histories by this test, even though their turnover
+differs.
+
+Conversely, if two histories need different amounts, ask the question
+now. If they need the same amount but leave different sums, withdraw the
+larger sum tomorrow. One opening requirement stays put. The other rises
+by the shortfall. **Whenever any continuation distinguishes two histories,
+at most one more payment will do.**
+
+[Liquidity.same-future](src/Pacioli/Solvency.agda) proves both directions.
+The pair, written `[left // needed]`, is a *solvency profile*. It makes
+exactly the distinctions `SameFuture` makes. This is minimality of
+information. We could equally well store the net change and the least
+opening, or encode both numbers in one.
+
 ## The banker and the bookkeeper
 
-Our [ring buffer](src/Pacioli/RingBuffer.agda) is a second experiment.
+Our [ring buffer](src/Pacioli/RingBuffer.agda) has two limits to enforce.
 Let $h$ count enqueues, $t$ count dequeues and $N$ be capacity. Look at
 the signed readings before truncating anything:
 
