@@ -1,4 +1,12 @@
-# The Pacioli group and the double-entry method
+# Bookkeeping as syntax, accounting as semantics
+
+What does a journal entry say? What entitles us to write it? And which
+questions can we still answer once we have posted it and thrown the journal
+away? These are different questions. The first takes us from T-accounts to
+the accounting equation. The second takes us outside the books. The third
+gives us a way to say precisely what a set of books is complete **for**.
+
+## Two increases can balance
 
 In [our example](src/Pacioli/Examples.agda), a business makes a cash sale for 10 dollars.
 The bookkeeper debits cash and credits revenue. **Both balances increase by 10 dollars.**
@@ -174,8 +182,212 @@ The other route reads the signed vector first, then takes the dot product.
 For the debit reading the comparison is `p · X − p · Y = p · (X − Y)`.
 The theorem `read-valuation` proves agreement for either reading.
 
-## Reading Ellerman
+## A complete system can use single-sided accounts
 
-- [The Mathematics of Double Entry Bookkeeping](https://ellerman.org/wp-content/uploads/2012/12/DEB-Math-Mag.CV_.pdf) (1985), pp. 228–231. T-terms, encoding, decoding and posting.
+There are two ways to tell the story of the loan. A bookkeeper writes a
+debit of 20 and a credit of 20. A programmer adds the signed row `(20, −20, 0)`
+to `(100, −40, −60)`. Both update the same equation. A nonzero change to just
+one coordinate could not preserve it, whatever notation we used. The signed
+system has its own check: sum the changes and test for zero.
+
+Ellerman calls the usual comparison with incomplete records a “false
+comparison” ([2014, pp. 487–488](https://ellerman.org/wp-content/uploads/2014/11/DEB-MathTreatment-reprint.pdf)).
+The single side in SSS means one signed amount **per affected account**.
+In contrast, a cashbook might show a receipt of 20 and say nothing about
+whether the business borrowed it, earned it or received it from an owner.
+Adding a second column to that cashbook would not answer the question.
+
+This distinction also helps us read two mathematical traditions together.
+Cruz Rambaud, García Pérez, Nehmer and Robinson start from signed balance
+vectors. They discuss T-diagrams and the information lost in passing to the
+Pacioli group on pp. 53–55 of *Algebraic Models for Accounting Systems*.
+Ellerman objects (2014, note 14) that forming pairs of **integers** misses
+the point of obtaining inverses from unsigned amounts. For the algebra of
+net balances the two constructions give isomorphic groups. For explaining
+how a bookkeeper can work entirely without signed numbers, the starting
+material matters.
+
+There is a useful test of the translation. Translate the opening ledger and
+each transaction separately, then add signed amounts. Or post the journal
+first and translate once. We require the same answer account by account,
+commodity by commodity. This is a claim about **running a journal**. It
+doesn't let us reconstruct its lines from the result. A reversal restores
+a balance; it adds another event to the history.
+
+## Equity is recoverable. The explanation of equity is not.
+
+Ellerman's example of incomplete books is a business that ignores equity.
+There is a puzzle here. On the space of valid three-term balance sheets,
+forgetting equity is an isomorphism:
+
+$$
+\{(a,l,e)\in G^3\mid a=l+e\}\;\cong\;G^2,
+\qquad (a,l)\longmapsto(a,l,a-l)\quad\text{on the way back.}
+$$
+
+We lose no information about **that balance sheet**. We do lose a check if
+we always fill in equity as the residual. Any pair of numbers passes. The
+interesting question is whether the change in net assets agrees with what
+we can independently establish about the period.
+
+Suppose cash increases by 100 and nothing else changes on the asset or
+liability side. Consider three possible histories:
+
+| History | Change in equity | Profit | Revenue |
+| --- | ---: | ---: | ---: |
+| Owner puts in 100 | 100 | 0 | 0 |
+| Earn 100 | 100 | 100 | 100 |
+| Earn 150 and spend 50 on expenses | 100 | 100 | 150 |
+
+Even keeping aggregate equity does not distinguish these histories. Keeping
+profit as well still leaves the last two indistinguishable. This is why we
+keep temporary accounts and why it matters what survives closing. In this
+simple model we can reconcile two accounts of the same change:
+
+$$
+\Delta(A-L)=\text{contributions}-\text{distributions}
+              +\text{revenue}-\text{expenses}.
+$$
+
+The left asks what we have, net of what we owe. The right asks what happened.
+Agreement is evidence to the extent that we established the two sides
+independently. A fabricated sale can pass a trial balance.
+
+## The wheat grows while the books stand still
+
+A farmer counts 150 bushels where the books show 100. Suppose we establish
+that the additional 50 are new growth and adopt a policy of recognizing it
+at the count. In a property ledger we might debit inventory 50 bushels and
+credit growth 50 bushels. The entry balances. The quantity of wheat on the
+farm increased. **Balance is a constraint on the description, not a law of
+conservation of wheat.**
+
+Fix a boundary, an account classification and a valuation. On the group of
+balanced signed changes $T=\ker\sum$, change in net assets gives another
+homomorphism $\omega:T\to G$ when valuation is additive. Borrowing principal
+lies in $\ker\omega$; recognized growth at a positive price need not. The
+quotient $T/\ker\omega$ sees exactly the attainable changes in net worth.
+It cannot tell an owner contribution from a profit. Nor does it classify
+causes: an exchange can realize a gain, and a storm can leave the enterprise
+fully compensated. Choosing the enterprise boundary matters even for a
+simple transfer between two subsidiaries.
+
+Keep quantity and price separate. For quantities $q$ and prices $p$,
+
+$$
+\Delta(p\cdot q)=p\cdot\Delta q+\Delta p\cdot q+\Delta p\cdot\Delta q.
+$$
+
+When wheat grows, the input to valuation changes. When its price moves,
+the map changes. When policy changes, we may choose a different map or
+recognize its result at a different time. The fixed-price theorem above
+does not authorize us to move a price from one date to another.
+
+## What entitles us to post an entry?
+
+Here is a proposed semantics, beyond the algebra proved above. Let $w$ and
+$w'$ describe the world before and after an event, including any relevant
+history. Let $I_P$ give the books called for by policy $P$, in a setting
+where that interpretation is determinate. A candidate entry $j$ should make
+the following two ways of arriving at the new books agree:
+
+$$
+\operatorname{post}(I_P(w),j)=I_P(w').
+$$
+
+In practice we seldom have $w$ in hand. We have evidence $\Gamma$. We want
+to distinguish three judgments:
+
+| Judgment | What would establish it? |
+| --- | --- |
+| The entry balances | A calculation on its postings |
+| The evidence justifies this treatment under this policy | A derivation from documents, observations and rules |
+| The books adequately describe the enterprise | Reconciliation with evidence about the enterprise, including omissions |
+
+A closing transfer can follow from the books and a rule. A depreciation
+charge might follow from a schedule, an earlier estimate and the passage of
+time. No amount of deduction from last month's ledger establishes today's
+harvest. Even a count establishes quantity more directly than cause: the
+old count could have been wrong. A proof assistant can check what follows
+from an observation without certifying that the observer told the truth.
+
+The storm is an event in the world. Asking for the damage assessment is an
+effect of the accounting computation. Writing down an impairment is a third
+act. Keeping these distinct lets us ask which procedures need contact with
+the world and which can run entirely inside the books.
+
+## A sale needs two readings
+
+Consider a single asset traded for euros, with gains reported in Swedish
+kronor. Use one ETH per lot, no fees, FIFO in journal order and invented
+rates. This is a calculation under an explicit policy, not tax guidance.
+
+| Date | Event | SEK per EUR | SEK equivalent |
+| --- | --- | ---: | ---: |
+| 10 January | Buy for €1,000 | 11.20 | 11,200 |
+| 15 March | Buy for €1,500 | 11.50 | 17,250 |
+| 12 June | Sell for €2,500 | 11.00 | 27,500 |
+
+FIFO selects January. The gain is 27,500 − 11,200 = **16,300 SEK**.
+Translating the €1,500 difference at the June rate gives 16,500 SEK. That
+calculation quietly reprices January's cost in June. A later conversion of
+the actual euros at a bank is yet another event, with its own terms.
+
+The sale can be recorded before we have either reference rate. In the
+property books, an exchange account takes the opposite side of each leg:
+one ETH leaves the wallet and €2,500 enters it. The trading account keeps
+the two commodities distinct. We never assert that one ETH equals 2,500
+euros in the group of quantities.
+
+For the gain we can first construct a computation that asks for January's
+and June's rates. A handler supplies answers from a particular snapshot.
+Without January's rate we have an open question, not a zero cost. Without
+March's rate we can still compute this sale. Without an acquisition we have
+a different problem altogether: no rate can supply the missing lot.
+
+An observation has a subject, a date it applies to, a source and a time at
+which we obtained it. A correction published tomorrow can change today's
+best reconstruction of last year without changing what we knew when we
+filed. Keeping the observations used by a report lets us reproduce it.
+Choosing which publication to use on a holiday, or whether to use a bank's
+execution price instead, belongs to policy. A lookup should not silently
+make those decisions.
+
+## Completeness is relative to a question
+
+Let $R:H\to B$ record histories and $Q:H\to X$ ask a question. Call the
+record adequate for $Q$ when there is a way to answer from the record alone:
+
+$$Q=\bar Q\circ R.$$
+
+One counterexample suffices to refute adequacy: find two histories with
+the same record and different answers. Hold rates fixed at 11 SEK per EUR
+and interchange the purchase prices above. Before selling, both wallets
+contain two ETH and have spent €2,500. Even the gross debit and credit totals
+agree. After the same sale, FIFO reports 16,500 SEK in one history and
+11,000 SEK in the other. No function of those aggregate balances can return
+both answers. A queue of open lots retains a distinction that addition erases.
+
+This gives us a test for a proposed accounting abstraction: **can we still
+interpret the next event?** Summing balances within reporting classes
+commutes with addition, so we can post and then aggregate or aggregate and
+then post. It need not preserve permission to act. Two bank accounts with
+100 between them may or may not allow a withdrawal of 80 from the first.
+
+Cruz Rambaud and colleagues distinguish allowable balances and transactions
+(pp. 74–76) and model reports by quotients (pp. 97–102). For a map of
+accounts $f$, write $(f_*b)(r)=\sum_{f(a)=r}b(a)$. Summing in stages gives
+$(g\circ f)_*=g_*\circ f_*$, and the identity leaves balances alone. This
+is the functorial part of reporting. To interpret histories we also need
+ordered composition, possible failure and, sometimes, requests for evidence.
+A useful research direction is to interpret paths of events as computations
+$S\to M(S)$ and ask which reports respect that composition. The balance group
+is one interpretation among several.
+
+## Reading the sources
+
+- Ellerman, [The Mathematics of Double Entry Bookkeeping](https://ellerman.org/wp-content/uploads/2012/12/DEB-Math-Mag.CV_.pdf) (1985), pp. 228–233. T-terms, encoding, posting and alternative recording methods.
 - [Double Entry Multidimensional Accounting](https://ellerman.org/wp-content/uploads/2012/12/Omega-DEB.CV_.pdf) (1986), pp. 16–18. Mixed balances and valuation of property accounts.
-- [On Double-Entry Bookkeeping: The Mathematical Treatment](https://ellerman.org/wp-content/uploads/2014/11/DEB-MathTreatment-reprint.pdf) (2014), pp. 486–488. Unsigned entries, the two isomorphisms and the DSU/SSS distinction.
+- Ellerman, [On Double-Entry Bookkeeping: The Mathematical Treatment](https://ellerman.org/wp-content/uploads/2014/11/DEB-MathTreatment-reprint.pdf) (2014), pp. 486–488, 492 and notes 11, 14–15. DSU, SSS, closing and the critique of the balance-vector treatment.
+- Cruz Rambaud, García Pérez, Nehmer and Robinson, [Algebraic Models for Accounting Systems](https://doi.org/10.1142/7445) (2010), chapters 3–5. See especially the canonical epimorphism (p. 111) and iterated quotients (p. 117).
+- Ozawa, [The Pacioli Group and the Balance Module](https://aea-j.org/wp/wp-content/uploads/2020/02/aeaj_info/000_Accounting_Research_Letters_Keito_Ozawa.pdf) (2025), theorem 3.1. The isomorphism concerns classes of terms, not raw journal histories.
