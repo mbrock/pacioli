@@ -6,9 +6,12 @@ open import Data.Bool.Base using (false; true)
 open import Data.Empty using (⊥)
 open import Data.Integer.Base using (ℤ; +_; -_; _<ᵇ_)
 open import Data.List.Base using (List; tabulate)
-open import Data.Maybe.Base using (just; nothing)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (ℕ)
+open import Data.Product.Base using (_×_; _,_; proj₂)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; sym; cong)
 open import Books.Trades
+open import Pacioli.Adequacy using (module Futures)
 import Pacioli.Ledger as Ledger
 
 private module B = Ledger.Bookkeeping 2 2
@@ -88,12 +91,40 @@ totals history = tabulate (B.entries (close (journal history)))
 same-totals : totals trades ≡ totals other
 same-totals = refl
 
+-- Even storing today's exact answer alongside all gross totals cannot
+-- make this a checkpoint from which to resume tomorrow's calculation.
+private
+  before : ℕ → ℕ → List Trade
+  before x y = buy "2025-01-10" x ∷ buy "2025-03-15" y ∷ []
+
+  gainToday : List Trade → Maybe (Result ℤ)
+  gainToday h with report flat h
+  ... | oversold _ = nothing
+  ... | matched _ result = just result
+
+  module Q = Futures gainToday
+  SameRecord : List Trade → List Trade → Set
+  SameRecord h k = (totals h ≡ totals k) × (gainToday h ≡ gainToday k)
+
+  different-gains : + 1650000 ≡ + 1100000 → ⊥
+  different-gains eq = impossible (cong (_<ᵇ + 1650000) eq)
+    where
+    impossible : false ≡ true → ⊥
+    impossible ()
+
+cannot-resume : Q.Stable SameRecord → ⊥
+cannot-resume advance = different-gains (extract (sameFuture (sell "2025-06-12" 2500 ∷ [])))
+  where
+  sameFuture : Q.SameFuture (before 1000 1500) (before 1500 1000)
+  sameFuture = Q.coarsest {R = SameRecord} proj₂ (λ {h k} → advance {h} {k})
+    {before 1000 1500} {before 1500 1000} (refl , refl)
+  extract : ∀ {x y : ℤ} → just (resolved x) ≡ just (resolved y) → x ≡ y
+  extract refl = refl
+
 no-fifo-from-totals : (read : List B.R.T → ℤ) →
   (∀ h lots amount → report flat h ≡ matched lots (resolved amount) → read (totals h) ≡ amount) → ⊥
-no-fifo-from-totals read correct = impossible (cong (_<ᵇ + 1650000) different)
+no-fifo-from-totals read correct = different-gains different
   where
   different : + 1650000 ≡ + 1100000
   different = trans (sym (correct trades _ _ refl))
     (trans (cong read same-totals) (correct other _ _ refl))
-  impossible : false ≡ true → ⊥
-  impossible ()

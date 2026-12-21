@@ -14,5 +14,6 @@ open import Pacioli.Vectors public using (module NonNegativeVectors)
 open import Pacioli.Valuation public
 open import Pacioli.Accounting public
 open import Pacioli.Ledger public
+open import Pacioli.Adequacy public
 open import Pacioli.RingBuffer public
 open import Pacioli.Examples public

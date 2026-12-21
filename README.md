@@ -6,6 +6,8 @@ How can a debit to cash and a credit to revenue both record an increase?
 Start with [Bookkeeping as syntax, accounting as semantics](FOUNDATIONS.md).
 It follows a sale from T-accounts to the question of what evidence we need
 to recognize a gain, and what posting the journal can erase.
+Continue with [What are we allowed to forget?](ACCOUNTS.md) for the case
+for an account system alongside a type system, from FIFO lots to borrowed pages.
 [Pacioli.agda](src/Pacioli.agda) re-exports the proof modules.
 
 ## Keep books in Agda

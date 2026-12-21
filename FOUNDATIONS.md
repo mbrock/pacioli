@@ -403,6 +403,12 @@ commutes with addition, so we can post and then aggregate or aggregate and
 then post. It need not preserve permission to act. Two bank accounts with
 100 between them may or may not allow a withdrawal of 80 from the first.
 
+The companion essay [What are we allowed to forget?](ACCOUNTS.md) makes
+this test precise. Even a record containing today's answer may fail as a
+starting point for tomorrow. [Adequacy](src/Pacioli/Adequacy.agda) compares
+histories under every common continuation; `cannot-resume` applies the test
+to FIFO.
+
 Cruz Rambaud and colleagues distinguish allowable balances and transactions
 (pp. 74–76) and model reports by quotients (pp. 97–102). For a map of
 accounts $f$, write $(f_*b)(r)=\sum_{f(a)=r}b(a)$. Summing in stages gives
