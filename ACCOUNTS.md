@@ -157,6 +157,10 @@ can append without moving it. To preserve lifetime counts as well, carry
 the settled `[2 // 2]` in a base counter. A closing operation deserves a
 list of exactly which observations it preserves.
 
+[The buffer as custodian](CUSTODY.md) follows this example into Zig's
+standard library. What happens when a writer has received two bytes and
+the reader still thinks it owes all four?
+
 ## Where the money comes from
 
 Start with transfers among asset accounts. Every generator adds here what

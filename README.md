@@ -8,6 +8,9 @@ It follows a sale from T-accounts to the question of what evidence we need
 to recognize a gain, and what posting the journal can erase.
 Continue with [What are we allowed to forget?](ACCOUNTS.md) for the case
 for an account system alongside a type system, from FIFO lots to borrowed pages.
+[The buffer as custodian](CUSTODY.md) follows six bytes through Zig's buffered
+I/O and asks when two parties can agree that a transfer took place.
+
 [Pacioli.agda](src/Pacioli.agda) re-exports the proof modules.
 
 ## Keep books in Agda
