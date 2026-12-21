@@ -4,3 +4,4 @@ module index where
 
 import Pacioli
 import Books
+import Books.Trades

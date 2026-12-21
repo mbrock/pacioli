@@ -7,7 +7,7 @@ open import Data.Fin.Base as Fin using (zero)
 import Data.Integer.Base as ℤ
 import Data.Integer.Properties as ℤ
 import Data.Integer.Tactic.RingSolver as Ring
-open import Data.List.Base using (List; []; _∷_)
+open import Data.List.Base using (List; []; _∷_; foldl; map)
 open import Data.Nat.Base using (ℕ; zero; suc)
 import Data.Nat.Properties as ℕ
 open import Data.Product.Base using (_,_; proj₁; proj₂)
@@ -120,6 +120,22 @@ module Bookkeeping (m n : ℕ) where
   postJournal : Ledger → Journal → Ledger
   postJournal book [] = book
   postJournal (ledger row ok) (tx ∷ rest) = postJournal (ledger (proj₁ next) (proj₂ next)) rest
+    where next = post (row , ok) tx
+
+  -- SSS adds the signed changes in a single account and commodity.
+  -- A uniform DB classification gives the zero-sum convention.
+  postSigned : Classification → Entries → Journal → Terms
+  postSigned side row journal i j = foldl ℤ._+_ (decode side row i j)
+    (map (λ tx → decode side (proj₁ tx) i j) journal)
+
+  decode-postJournal : ∀ side book journal i j →
+    decode side (entries (postJournal book journal)) i j ≡
+    postSigned side (entries book) journal i j
+  decode-postJournal side book [] i j = refl
+  decode-postJournal side (ledger row ok) (tx ∷ rest) i j =
+    trans (decode-postJournal side (ledger (proj₁ next) (proj₂ next)) rest i j)
+      (cong (λ z → foldl ℤ._+_ z (map (λ t → decode side (proj₁ t) i j) rest))
+        (R.ToℤᵛGroup.IsGroupIsomorphism.∙-homo (R.reading-iso (side i)) (row i) (proj₁ tx i) j))
     where next = post (row , ok) tx
 
   trialBalance : ∀ row → Balanced row → debit (total row) ≡ credit (total row)

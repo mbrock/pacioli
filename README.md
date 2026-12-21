@@ -49,6 +49,28 @@ The register shows date, description, change and running balance. Try changing
 `BalancedEntry`, check the named transaction for typos and compare debits with
 credits separately for each unit.
 
+## Read the same trades two ways
+
+[Books.Trades](src/Books/Trades.agda) records one ETH per trade, in whole
+euros. The list determines FIFO order. Dates are exact lookup keys, not a
+sorting instruction. The same list produces a balanced property journal
+and a gain calculation that asks for dated exchange rates.
+
+Run `agda -I src/Books/Trades.agda` and try:
+
+```agda
+register (journal trades) "wallet" "ETH"
+report rates trades
+report rates sold-out
+report with-march sold-out
+```
+
+The register ends at 1 ETH. The first sale realizes 1,630,000 öre (16,300 SEK)
+and leaves the March lot open. Selling that lot too needs the missing March
+quote. Supply it and the two sales net 4,550 SEK. The example uses invented
+rates in öre per euro and excludes fees and partial lots. It makes no network
+requests. See [the calculation](FOUNDATIONS.md#a-sale-needs-two-readings).
+
 ## Setup
 
 Enter the development shell:

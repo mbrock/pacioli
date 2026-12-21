@@ -209,8 +209,9 @@ material matters.
 
 There is a useful test of the translation. Translate the opening ledger and
 each transaction separately, then add signed amounts. Or post the journal
-first and translate once. We require the same answer account by account,
-commodity by commodity. This is a claim about **running a journal**. It
+first and translate once. [Ledger](src/Pacioli/Ledger.agda) proves the same
+answer account by account, commodity by commodity, for any classification
+(`decode-postJournal`). This is a claim about **running a journal**. It
 doesn't let us reconstruct its lines from the result. A reversal restores
 a balance; it adds another event to the history.
 
@@ -345,6 +346,16 @@ Without January's rate we have an open question, not a zero cost. Without
 March's rate we can still compute this sale. Without an acquisition we have
 a different problem altogether: no rate can supply the missing lot.
 
+[FIFO](src/Pacioli/FIFO.agda) gives this effect a small syntax. A `Reading A`
+either returns an `A` or asks for a quote and says how to continue once it
+arrives. This is the free monad for that one operation. Binding a computation
+extends its continuations without supplying any answers. `run` interprets the
+requests against a snapshot and stops at the first unanswered date.
+`gain-agrees` proves that two snapshots agreeing on the acquisition and sale
+dates give the same result for that lot, even when an answer is missing.
+The inventory calculation runs before the handler, so a missing quote cannot
+hide a sale with no lot behind it.
+
 An observation has a subject, a date it applies to, a source and a time at
 which we obtained it. A correction published tomorrow can change today's
 best reconstruction of last year without changing what we knew when we
@@ -366,7 +377,10 @@ and interchange the purchase prices above. Before selling, both wallets
 contain two ETH and have spent €2,500. Even the gross debit and credit totals
 agree. After the same sale, FIFO reports 16,500 SEK in one history and
 11,000 SEK in the other. No function of those aggregate balances can return
-both answers. A queue of open lots retains a distinction that addition erases.
+both answers. [Books.Trades](src/Books/Trades.agda) proves this impossibility
+for the two-account exchange journal (`no-fifo-from-totals`), even if we only
+require correct answers on histories with a resolved gain. A queue of open
+lots retains a distinction that addition erases.
 
 This gives us a test for a proposed accounting abstraction: **can we still
 interpret the next event?** Summing balances within reporting classes
