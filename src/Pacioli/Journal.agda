@@ -24,8 +24,10 @@ import Data.Vec.Base as Vec
 open import Relation.Nullary.Decidable.Core using (True; toWitness)
 
 open import Pacioli.Core public using (Orientation; DB; CB)
+open import Pacioli.Core using (credit)
 open import Pacioli.Accounting using (module Accounting)
 open import Pacioli.Ledger using (module Bookkeeping)
+open import Pacioli.Solvency using (module Liquidity)
 
 record Account : Set where
   constructor account
@@ -129,8 +131,15 @@ module Books (book : Chart) where
     readRow : B.Entries → Fin n → Fin m → ℤ
     readRow = B.decode (λ i → Account.normal (lookup accounts i))
 
+    movement : AccountName → Commodity → Entry → ℤ
+    movement a u e = readRow (row (Entry.postings e)) (index a) (index u)
+
   balance : Journal → AccountName → Commodity → ℤ
   balance journal a u = readRow (B.entries (close journal)) (index a) (index u)
+
+  -- Extra stock needed before the first entry to avoid an overdraft.
+  minimumOpening : Journal → AccountName → Commodity → ℕ
+  minimumOpening journal a u = credit (Liquidity.profile (map (movement a u) journal))
 
   balances : Journal → Commodity → List String
   balances journal u = List.tabulate λ i →
@@ -149,11 +158,11 @@ module Books (book : Chart) where
 
     go : ℤ → Journal → List String
     go running [] = []
-    go running (checked date memo ps _ ∷ rest) with any touches ps
+    go running (e@(checked date memo ps _) ∷ rest) with any touches ps
     ... | false = go running rest
     ... | true = (date Str.++ "  " Str.++ padRight ' ' 32 memo Str.++ " " Str.++
       padLeft ' ' 9 (Int.show change) Str.++ " " Str.++ padLeft ' ' 9 (Int.show next) Str.++
       " " Str.++ lookup units (index u)) ∷ go next rest
       where
-      change = readRow (row ps) (index a) (index u)
+      change = movement a u e
       next = running Int.+ change

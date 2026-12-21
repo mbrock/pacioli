@@ -54,7 +54,7 @@ The register shows date, description, change and running balance. Try changing
 `BalancedEntry`, check the named transaction for typos and compare debits with
 credits separately for each unit.
 
-## Read the same trades two ways
+## Read the same trades three ways
 
 [Books.Trades](src/Books/Trades.agda) contains the trades and rate snapshots.
 [Books.Exchange](src/Books/Exchange.agda) supplies the notation. Write the
@@ -92,10 +92,23 @@ returns the open lots and the exact gain in öre for further calculations.
 on the [smaller example](FOUNDATIONS.md#a-sale-needs-two-readings): its
 March lot is untouched, so nothing is missing.
 
+How much money did we need **before** trading? Try:
+
+```agda
+balance (journal split) "wallet" "EUR"
+minimumOpening (journal split) "wallet" "EUR"
+```
+
+Net spending was €1,300. We needed **€6,500** to pay for both purchases
+before the sale brought in €5,200. `minimumOpening` finds the least extra
+stock that keeps a register nonnegative. It uses list order and the
+account's normal reading. Each transaction clears as a unit, even if it
+posts to the same account twice.
+
 The example uses positive whole ETH quantities, whole euro prices and
 invented rates in öre per euro. It excludes fees and makes no network
-requests. The journal records changes from zero, so a negative euro balance
-shows net spending. Only FIFO checks whether you had enough ETH to sell.
+requests. The journal accepts negative balances. FIFO refuses to match a
+sale when the lots on hand cannot cover it.
 
 ## Setup
 

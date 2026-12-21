@@ -56,6 +56,29 @@ split-gain = refl
 split-cash : balance (journal split) "wallet" "EUR" ≡ - (+ 1300)
 split-cash = refl
 
+-- Both purchases clear before the sale pays us. The same movements
+-- are decreases on the credit-balance counterparty's euro account.
+fund-purchases : minimumOpening (journal split) "wallet" "EUR" ≡ 6500
+fund-purchases = refl
+
+fund-counterparty : minimumOpening (journal split) "exchange" "EUR" ≡ 6500
+fund-counterparty = refl
+
+no-opening-eth : minimumOpening (journal split) "wallet" "ETH" ≡ 0
+no-opening-eth = refl
+
+-- Posting order within one clearing event is not a payment schedule.
+private
+  netting : Entry
+  netting = transaction "2025-06-13" "Net settlement" do
+    cr "wallet"   11 "EUR"
+    dr "wallet"    8 "EUR"
+    dr "exchange"  3 "EUR"
+    end
+
+one-cut : minimumOpening (netting ∷ []) "wallet" "EUR" ≡ 3
+one-cut = refl
+
 short-by-one : report rates (split ++ (on "2025-06-13" sell 2 ETH at 600 EUR) ∷ [])
   ≡ oversold "2025-06-13"
 short-by-one = refl
