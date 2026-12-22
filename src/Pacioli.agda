@@ -15,6 +15,8 @@ open import Pacioli.Valuation public
 open import Pacioli.Accounting public
 open import Pacioli.Ledger public
 open import Pacioli.Adequacy public
+open import Pacioli.Distinctions public
+open import Pacioli.Transfers public
 open import Pacioli.Solvency public
 open import Pacioli.RingBuffer public
 open import Pacioli.Custody public
