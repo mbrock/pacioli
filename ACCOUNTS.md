@@ -48,8 +48,9 @@ In [Ellerman's vocabulary](https://doi.org/10.30538/oms2025.0250) (§2), a
 at work here. A reporting classification groups **accounts**. A report
 groups **histories** that give the same answer. The second is where we can
 test the first. A transfer has an amount, direction and date; a dit alone
-has none of that structure. The interesting conjecture is that we can
-design the accounts by asking which distinctions a computation must make.
+has none of that structure. Yet we can [recover the grouping](DISTINCTIONS.md#a-transfer-can-tell-us-where-the-accountant-drew-a-line)
+by trying the same €40 transfer between every pair of names. A reporting
+balance moves exactly when the classification separates the two names.
 
 For a question about history, the test is partition refinement. Every pair
 the question separates must also be separated by the record. Take the two
@@ -177,11 +178,16 @@ Now compare three ways of forgetting the path at capacity four:
 | Reduced T-term | `(0,0)` and `(4,4)` | How many items passed through? |
 | Gross counters | Enqueue A then B, or B then A | What will I read next? |
 
-Wrapped indices and reduction forget different things. For deciding
-whether a write fits, occupancy alone suffices in this model. For returning
-bytes, even unreduced counters are inadequate. **Keeping the pair is already
-a decision to forget.** The distinction between a T-term and its group
-element is only one step in a longer journey from events to reports.
+Wrapped indices and reduction forget different things. Occupancy alone
+suffices to decide which sequences of reads and writes fit. We can also
+go backwards. [What the past makes possible](DISTINCTIONS.md) recovers
+occupancy from any record that lets us keep trying writes, then shows
+how a one-bit receipt can force us to retain both gross figures.
+
+For returning bytes, even unreduced counters are inadequate. **Keeping
+the pair is already a decision to forget.** The distinction between a
+T-term and its group element is only one step in a longer journey from
+events to reports.
 
 Consider a different implementation, a contiguous four-byte buffer. Write
 `abcd`, then consume `ab`. There are two dead bytes, two live bytes, and

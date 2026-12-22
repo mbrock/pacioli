@@ -8,6 +8,7 @@ It follows a sale from T-accounts to the question of what evidence we need
 to recognize a gain, and what posting the journal can erase.
 Continue with [What are we allowed to forget?](ACCOUNTS.md) for the case
 for an account system alongside a type system, from FIFO lots to borrowed pages.
+
 [The buffer as custodian](CUSTODY.md) follows six bytes through Zig's buffered
 I/O and asks when two parties can agree that a transfer took place.
 [The books can balance forever](TIME.md) asks how a buffer can stay full
@@ -15,6 +16,11 @@ and still pay every debt, and what a writer needs to finish a short write.
 [Inventory is a homotopy](HOMOTOPY.md) starts with two days at a warehouse.
 Either day's business could leave the stock unchanged. Together they
 can't. How much order can we forget if we want to keep the books tomorrow?
+
+[What the past makes possible](DISTINCTIONS.md) derives an account from
+the programs we want to keep running. Five balances settle every permission
+question for a four-place buffer. How can printing a single bit on a receipt
+require an unbounded counter even for a one-place buffer?
 
 [Pacioli.agda](src/Pacioli.agda) re-exports the proof modules.
 
