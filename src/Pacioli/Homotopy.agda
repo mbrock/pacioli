@@ -151,3 +151,11 @@ module Homotopy (A : Set) where
     where
     open Equivalence (W.cyclic d r)
     classify = Equivalence.to (classification (reduced d) (reduced r))
+
+  -- A running account that can still answer every circular question
+  -- about a forward history cannot forget even the starting point.
+  all-futures : ∀ d r → (∀ t → Free (walk (d ++ t)) (walk (r ++ t))) ⇔ (d ≡ r)
+  all-futures d r = mk⇔
+    (λ agree → W.pin-cut {d} {r} (Equivalence.to (W.cyclic _ _)
+      (Equivalence.from (free-period _ _) (agree d))))
+    (λ { refl t → ε })

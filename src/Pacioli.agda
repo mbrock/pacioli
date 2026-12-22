@@ -20,6 +20,7 @@ open import Pacioli.RingBuffer public
 open import Pacioli.Custody public
 open import Pacioli.Period public
 open import Pacioli.Homotopy public
+open import Pacioli.Homology public
 open import Pacioli.Settlement public
 open import Pacioli.Signal public
 open import Pacioli.LinearBuffer public
