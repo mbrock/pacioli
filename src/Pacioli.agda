@@ -19,6 +19,7 @@ open import Pacioli.Distinctions public
 open import Pacioli.Transfers public
 open import Pacioli.Solvency public
 open import Pacioli.RingBuffer public
+open import Pacioli.Permission public
 open import Pacioli.Custody public
 open import Pacioli.Period public
 open import Pacioli.Homotopy public
