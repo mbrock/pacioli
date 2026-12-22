@@ -42,9 +42,8 @@ module Custody (A : Set) where
     b ++ (d ++ z) ≡⟨ sym (++-assoc b d z) ⟩
     (b ++ d) ++ z ∎)
 
-  private
-    same-flow : ∀ {f g : Flow x y} → received f ≡ received g → delivered f ≡ delivered g → f ≡ g
-    same-flow {f = flow a b p} {flow .a .b q} refl refl = cong (flow a b) (≡-irrelevant p q)
+  same-flow : ∀ {f g : Flow x y} → received f ≡ received g → delivered f ≡ delivered g → f ≡ g
+  same-flow {f = flow a b p} {flow .a .b q} refl refl = cong (flow a b) (≡-irrelevant p q)
 
   idle-first : (f : Flow x y) → idle then f ≡ f
   idle-first f = same-flow refl refl

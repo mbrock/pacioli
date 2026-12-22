@@ -21,6 +21,10 @@ module Settlement (A : Set) where
   open import Algebra.Properties.Monoid.Divisibility (++-monoid A)
     using (∣ˡ-preorder) renaming (x∣ˡy⇒zx∣ˡzy to prepend)
 
+  cancel-prefix : ∀ (a : List A) {x y} → (a ++ x) ⊑ (a ++ y) → x ⊑ y
+  cancel-prefix a {x} {y} (suffix rest eq) = suffix rest
+    (++-cancelˡ a (x ++ rest) y (trans (sym (++-assoc a x rest)) eq))
+
   record Run : Set where
     constructor run
     field
@@ -183,14 +187,9 @@ module Settlement (A : Set) where
       delivered (window both p) ≡⟨ cong delivered (sym (consolidate p)) ⟩
       delivered (window down p) ∎)
 
-    private
-      cancel : ∀ (a : List A) {x y} → (a ++ x) ⊑ (a ++ y) → x ⊑ y
-      cancel a {x} {y} (suffix rest eq) = suffix rest
-        (++-cancelˡ a (x ++ rest) y (trans (sym (++-assoc a x rest)) eq))
-
     upstream : Settles both → Settles up
     upstream paid i with paid i
-    ... | j , p , done = j , p , cancel (held down i) (begin
+    ... | j , p , done = j , p , cancel-prefix (held down i) (begin
       held both i                              ∼⟨ done ⟩
       delivered (window both p)                ≡⟨ cong delivered (sym (consolidate p)) ⟩
       delivered (window down p)                ∼⟨ suffix (held down j) refl ⟩
