@@ -5,17 +5,20 @@ module Pacioli.Period where
 open import Data.List.Base using (List; []; _∷_; [_]; _++_; initLast; _∷ʳ′_; length)
 open import Data.List.Properties using (++-assoc; ++-cancelˡ; ++-identityʳ; ∷-injective;
   ∷ʳ-injective; ≡-dec)
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
-open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (++-comm; ↭-length)
+open import Data.List.Relation.Binary.Permutation.Propositional as Perm using (_↭_)
+open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (++-comm; ++⁺ʳ; ↭-length)
 open import Data.Nat.Properties using (suc-injective)
 open import Data.Product.Base using (∃; _×_; _,_)
 open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
 open import Relation.Binary.Definitions using (Decidable; DecidableEquality)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; module ≡-Reasoning)
+open import Relation.Binary.Structures using (IsEquivalence)
 open import Relation.Nullary.Decidable.Core using (Dec; yes; no; map′)
+open import Pacioli.Adequacy using (module Continuations)
 open import Pacioli.Custody
 
 module Period (A : Set) where
+  open Continuations A using (Stable)
   open Custody A
 
   private variable d r s : List A
@@ -112,3 +115,26 @@ module Period (A : Set) where
   ... | u , v , p , q with twice u v d (sym p)
   ...   | w , turn′ , eq with same-cut d w (↭-length (rot-perm turn′)) (trans q eq)
   ...     | first , second = trans first (sym second)
+
+  -- Conversely, the finest stable equivalence that identifies all
+  -- rotations is permutation. This works for any alphabet, even signed.
+  perm-stable : Stable _↭_
+  perm-stable π t = ++⁺ʳ t π
+
+  module ForgetCut {R : List A → List A → Set} (eq : IsEquivalence R)
+    (advance : Stable R) (forget : ∀ {u v} → Rotation u v → R u v) where
+    private
+      module E = IsEquivalence eq
+
+      cut : ∀ u v → R (u ++ v) (v ++ u)
+      cut u v = forget (u , v , refl , refl)
+
+    -- Move a prefix to the end, where stability applies.
+    prepend : ∀ w {u v} → R u v → R (w ++ u) (w ++ v)
+    prepend w {u} {v} h = E.trans (cut w u) (E.trans (advance h w) (cut v w))
+
+    perm : ∀ {u v} → u ↭ v → R u v
+    perm Perm.refl = E.refl
+    perm (Perm.prep e π) = prepend [ e ] (perm π)
+    perm (Perm.swap e f π) = E.trans (advance (cut [ e ] [ f ]) _) (prepend (f ∷ e ∷ []) (perm π))
+    perm (Perm.trans π ρ) = E.trans (perm π) (perm ρ)

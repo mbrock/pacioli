@@ -4,7 +4,7 @@ module Pacioli.Homology where
 
 open import Algebra.Bundles using (AbelianGroup)
 open import Data.List.Base using (List; []; _∷_; [_]; _++_; map)
-open import Data.List.Properties using (++-assoc; ++-identityʳ)
+open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Binary.Permutation.Propositional as Perm
   using (_↭_; ↭-sym; ↭-trans; ↭-reflexive)
 open import Data.List.Relation.Binary.Permutation.Propositional.Properties
@@ -14,7 +14,7 @@ open import Function.Bundles using (_⇔_; mk⇔)
 import Relation.Binary.Construct.Closure.Equivalence as Eq
 import Relation.Binary.Construct.On as On
 open import Relation.Binary.Structures using (IsEquivalence)
-open import Relation.Binary.PropositionalEquality as ≡ using (_≡_; refl; cong; sym; subst₂)
+open import Relation.Binary.PropositionalEquality as ≡ using (_≡_; refl; cong; sym)
 open import Pacioli.Core
 open import Pacioli.Adequacy
 open import Pacioli.Custody
@@ -94,7 +94,7 @@ module Homology (A : Set) where
   quantities d r rewrite forward d | forward r | ++-identityʳ d | ++-identityʳ r =
     mk⇔ (λ p → p) (λ p → p)
 
-  open Futures winding using (Stable)
+  open Continuations Edge using (Stable)
 
   equivalence : IsEquivalence Homologous
   equivalence = On.isEquivalence winding H.≈ᵀ-isEquivalence
@@ -107,33 +107,22 @@ module Homology (A : Set) where
   -- append more history. No algebraic structure on reports is assumed.
   finest : ∀ {R : Walk → Walk → Set} → IsEquivalence R → Stable R →
     (∀ {u v} → Free u v → R u v) → ∀ {p q} → Homologous p q → R p q
-  finest {R} eq advance forget {p} {q} same = cancel-right (walk (cp ++ cq)) (begin
-    p ++ walk (cp ++ cq)  ≈⟨ clear p cq ⟩
-    walk (dp ++ cq)       ≈⟨ perm (map⁺ along same) ⟩
-    walk (dq ++ cp)       ≈⟨ clear q cp ⟨
-    q ++ walk (cq ++ cp)  ≈⟨ prepend q (perm (map⁺ along (++-comm cq cp))) ⟩
-    q ++ walk (cp ++ cq)  ∎)
+  finest {R} eq advance forget {p} {q} same =
+    cancel-tail eq advance (λ h → forget (unpin h)) (walk (cp ++ cq)) (begin
+      p ++ walk (cp ++ cq)  ≈⟨ clear p cq ⟩
+      walk (dp ++ cq)       ≈⟨ perm (map⁺ along same) ⟩
+      walk (dq ++ cp)       ≈⟨ clear q cp ⟨
+      q ++ walk (cq ++ cp)  ≈⟨ prepend q (perm (map⁺ along (++-comm cq cp))) ⟩
+      q ++ walk (cp ++ cq)  ∎)
     where
     module E = IsEquivalence eq
+    open ForgetCut eq advance (λ c → forget (Eq.return (recut c)))
     open import Relation.Binary.Reasoning.Setoid (record { isEquivalence = eq })
 
     dp = debit (winding p)
     cp = credit (winding p)
     dq = debit (winding q)
     cq = credit (winding q)
-
-    cut : ∀ u v → R (u ++ v) (v ++ u)
-    cut u v = forget (Eq.return (recut (u , v , refl , refl)))
-
-    -- A cut moves a prefix to the end, where stability applies.
-    prepend : ∀ w {u v} → R u v → R (w ++ u) (w ++ v)
-    prepend w {u} {v} h = E.trans (cut w u) (E.trans (advance h w) (cut v w))
-
-    perm : ∀ {u v} → u ↭ v → R u v
-    perm Perm.refl = E.refl
-    perm (Perm.prep e π) = prepend [ e ] (perm π)
-    perm (Perm.swap e f π) = E.trans (advance (cut [ e ] [ f ]) _) (prepend (f ∷ e ∷ []) (perm π))
-    perm (Perm.trans π ρ) = E.trans (perm π) (perm ρ)
 
     -- Pay every backwards letter with a forwards one. Extras pass through.
     clear : ∀ u xs → R (u ++ walk (credit (winding u) ++ xs)) (walk (debit (winding u) ++ xs))
@@ -142,17 +131,6 @@ module Homology (A : Set) where
     clear (against a ∷ u) xs = E.trans
       (prepend [ against a ] (perm (shift (along a) u (walk (credit (winding u) ++ xs)))))
       (E.trans (forget (Eq.return (erase (against a) rot-refl rot-refl))) (clear u xs))
-
-    -- Append the inverse of the last letter, then erase the pair.
-    undo : ∀ u e → R ((u ++ [ e ]) ++ [ back e ]) u
-    undo u e = forget (Eq.return (erase e
-      (u , (e ∷ back e ∷ []) , ++-assoc u [ e ] [ back e ] , refl) rot-refl))
-
-    cancel-right : ∀ t {u v} → R (u ++ t) (v ++ t) → R u v
-    cancel-right [] {u} {v} h rewrite ++-identityʳ u | ++-identityʳ v = h
-    cancel-right (e ∷ t) {u} {v} h = E.trans (E.sym (undo u e))
-      (E.trans (advance (cancel-right t rest) [ back e ]) (undo v e))
-      where rest = subst₂ R (sym (++-assoc u [ e ] t)) (sym (++-assoc v [ e ] t)) h
 
 module Circuits where
   open import Data.Char.Base using (Char)
@@ -165,7 +143,7 @@ module Circuits where
   open import Relation.Binary.Construct.Closure.ReflexiveTransitive using (ε; _◅_)
   open import Relation.Binary.Construct.Closure.Symmetric using (fwd; bwd)
   open import Relation.Nullary.Decidable.Core using (yes; no; toWitnessFalse)
-  open import Relation.Nullary.Negation.Core using (¬_)
+  open import Relation.Nullary.Negation.Core using (¬_; contradiction)
   open Period Char
   open Homotopy Char
   open Homology Char
@@ -185,6 +163,17 @@ module Circuits where
 
   in-hand : proj₁ (Equivalence.from (free-period (toList "ab") (toList "ba")) detour) ≡ [ 'a' ]
   in-hand = refl
+
+  -- Follow ab and retrace ba. The resulting zero-term cannot contract.
+  commutator : Walk
+  commutator = walk (toList "ab") ++ retrace (walk (toList "ba"))
+
+  zero-winding : Homologous commutator []
+  zero-winding = Perm.refl
+
+  not-contractible : ¬ Free commutator []
+  not-contractible h = contradiction
+    (Equivalence.to (based-forward (toList "ab") (toList "ba")) (Equivalence.to (difference _ _) h)) (λ ())
 
   same-counts : Homologous (walk (toList "aabb")) (walk (toList "abab"))
   same-counts = Equivalence.from (quantities (toList "aabb") (toList "abab"))
