@@ -523,3 +523,8 @@ the work we still need the unpaid letters. To **justify** forgetting
 them in the first calculation we needed the equation for whole words.
 Sometimes the richest books are the ones that let us issue the shortest
 report.
+
+Where do those four unpaid letters sit in the history of the moving
+crew? [Inventory is a homotopy](HOMOTOPY.md) puts the customer and
+supplier on a tree of words. They stay four letters apart forever.
+We can prove that they reach the same end of the tree.
