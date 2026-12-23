@@ -3,9 +3,12 @@
 module Books.Reports where
 
 open import Books using (books; february)
-open import Books.Chart using (studio)
+open import Books.Chart as Detail using (studio)
+open import Books.January using (january)
 open import Pacioli.Reports
 open import Data.Integer.Base using (+_)
+open import Data.List.Base using (map)
+open import Data.Maybe.Base as Maybe using (Maybe; just; nothing)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 
 activity : Report studio
@@ -39,3 +42,17 @@ withdrawal = refl
 
 gross : Activity.turnover period "assets" "EUR" ≡ 637 // 40
 gross = refl
+
+-- Can we get from the January balances to today's by internal entries alone?
+adjustment : Maybe Detail.Journal
+adjustment = Activity.reconcile "2026-02-28" "Reconcile cash" january books
+
+matches : Maybe.map (map Detail.Entry.postings) adjustment ≡ just (map Detail.Entry.postings february)
+matches = refl
+
+already-agree : Activity.reconcile "2026-02-28" "Reconcile cash" books books ≡ just []
+already-agree = refl
+
+-- Internal entries cannot supply the missing opening balances and sale.
+different : Activity.reconcile "2026-02-28" "Reconcile cash" [] books ≡ nothing
+different = refl

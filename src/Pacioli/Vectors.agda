@@ -38,6 +38,9 @@ module NonNegativeVectors (m : ℕ) where
   Amount : Set
   Amount = Vec ℕ m
 
+  single : Fin m → ℕ → Amount
+  single i q = (Vec.replicate m 0) Vec.[ i ]≔ q
+
   infixl 6 _+_
   _+_ : Op₂ Amount
   _+_ = Vec.zipWith ℕ._+_

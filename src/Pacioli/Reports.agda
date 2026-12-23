@@ -2,6 +2,7 @@
 
 module Pacioli.Reports where
 
+open import Algebra.Bundles using (AbelianGroup)
 open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Fin.Properties using (_≟_; all?)
@@ -11,16 +12,20 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈
 open import Data.List.NonEmpty.Base as NE public using (_∷_; [_])
 open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Maybe.Base using (Maybe; just; nothing)
 import Data.Nat.Base as ℕ
-open import Data.Product.Base using (∃; _,_; proj₁; proj₂)
+open import Data.Product.Base using (∃; _×_; _,_; proj₁; proj₂)
 open import Data.String.Base using (String)
 open import Function.Base using (id; _∘_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; refl; sym; trans; cong₂)
 open import Relation.Nullary.Decidable.Core using (Dec; yes; no; True; toWitness)
+open import Relation.Nullary.Negation.Core using (¬_)
 
 open import Pacioli.Accounting using (module Accounting)
+open import Pacioli.Adjustments using (module Adjustments)
 open import Pacioli.Journal public
 open import Pacioli.Ledger using (module Bookkeeping)
+open import Pacioli.Reconciliation using (module Reconciliation)
 open import Pacioli.Reporting using (module Reporting)
 
 open Name using (index)
@@ -104,6 +109,8 @@ module View {source : Chart} (report : Report source) where
   bucket : Fin n → Fin k
   bucket i = proj₁ (assignment i)
 
+  -- Member order does not affect the sums. The first member carries
+  -- the balance if we choose to write closing entries.
   representative : Fin k → Fin n
   representative = first groups
 
@@ -138,3 +145,54 @@ module View {source : Chart} (report : Report source) where
     steps : ∀ es → Pointwise Projection.Related (map Source.asTx es) (map asTx (project es))
     steps [] = []
     steps (e ∷ es) = project-row (Source.Entry.postings e) ∷ steps es
+
+  private
+    module Internal = Reconciliation m bucket
+    module Sweep = Internal.Using representative covers
+    module G = AbelianGroup A.P.abelianGroup
+    open Adjustments source bucket
+
+  -- Both operations return additions to the original, detailed journal.
+  closing : (date memo : String) → Source.Journal → Source.Journal
+  closing date memo js = issue date memo (Sweep.closing (Source.close js))
+
+  closed : ∀ date memo js i → L.entries (Source.close (js ++ closing date memo js)) i G.≈
+    collect representative (R.entries (close (project js))) i
+  closed date memo js i = G.trans
+    (G.reflexive (issued date memo js (Sweep.closing (Source.close js)) i))
+    (G.trans (Sweep.closed (Source.close js) i) (G.reflexive (collect-cong representative (project-close js) i)))
+
+  unchanged : ∀ date memo js j → R.entries (close (project (js ++ closing date memo js))) j G.≈
+    R.entries (close (project js)) j
+  unchanged date memo js j = G.trans (G.reflexive (sym (project-close after j)))
+    (G.trans (collect-net bucket (L.entries (Source.close after)) (collect representative before)
+      (closed date memo js) j) (G.reflexive (QuotientReport.section before j)))
+    where
+    after = js ++ closing date memo js
+    before = R.entries (close (project js))
+
+  Agreement : Source.Journal → Source.Journal → Set
+  Agreement js ks = Internal.SameReport (Source.close js) (Source.close ks)
+
+  Outcome : Source.Journal → Source.Journal → Maybe Source.Journal → Set
+  Outcome js ks nothing = ¬ Agreement js ks
+  Outcome js ks (just additions) = Agreement js ks ×
+    (∀ i → L.entries (Source.close (js ++ additions)) i G.≈ L.entries (Source.close ks) i)
+
+  private
+    decide : (date memo : String) → ∀ js ks → ∃ (Outcome js ks)
+    decide date memo js ks = answer (Internal.sameReport? b c)
+      where
+      b = Source.close js
+      c = Source.close ks
+      ts = Sweep.plan b c
+      answer : Dec (Agreement js ks) → ∃ (Outcome js ks)
+      answer (no different) = nothing , different
+      answer (yes same) = just (issue date memo ts) , same ,
+        λ i → G.trans (G.reflexive (issued date memo js ts i)) (Sweep.sufficient b c same i)
+
+  reconcile : (date memo : String) → Source.Journal → Source.Journal → Maybe Source.Journal
+  reconcile date memo js ks = proj₁ (decide date memo js ks)
+
+  reconciled : ∀ date memo js ks → Outcome js ks (reconcile date memo js ks)
+  reconciled date memo js ks = proj₂ (decide date memo js ks)

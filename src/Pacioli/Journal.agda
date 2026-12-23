@@ -16,11 +16,13 @@ open import Data.List.Base public using () renaming (_∷_ to _>>_; [] to end)
 open import Data.List.Base as List using (List; length; map; lookup)
 open import Data.Maybe.Base using (Maybe; just; nothing; is-just)
 open import Data.Nat.Base using (ℕ; _≡ᵇ_)
+import Data.Nat.Show as Nat
 open import Data.Product.Base using (_,_)
 open import Data.String.Base as Str using (String; padLeft; padRight)
 import Data.String.Literals as Literals
 open import Data.Unit.Base public using (tt)
 import Data.Vec.Base as Vec
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Relation.Nullary.Decidable.Core using (True; toWitness)
 
 open import Pacioli.Core public using (Orientation; DB; CB; T-Account; _//_)
@@ -28,6 +30,7 @@ open import Pacioli.Core using (debit; credit)
 open import Pacioli.Accounting using (module Accounting)
 open import Pacioli.Ledger using (module Bookkeeping)
 open import Pacioli.Solvency using (module Liquidity)
+open import Pacioli.Vectors using (module NonNegativeVectors)
 
 record Account : Set where
   constructor account
@@ -98,7 +101,7 @@ module Books (book : Chart) where
   cr = line CB
 
   oneUnit : Commodity → ℕ → A.Amount
-  oneUnit u q = (Vec.replicate m 0) Vec.[ index u ]≔ q
+  oneUnit u = NonNegativeVectors.single m (index u)
 
   row : List Posting → B.Entries
   row [] i = A.P.εᵀ
@@ -130,6 +133,14 @@ module Books (book : Chart) where
   close : Journal → B.Ledger
   close journal = B.postJournal (B.ledger (λ _ → A.P.εᵀ) (A.total-ε n)) (map asTx journal)
 
+  close-++ : ∀ js ks → close (js ++ ks) ≡ B.postJournal (close js) (map asTx ks)
+  close-++ = go (close [])
+    where
+    go : ∀ b js ks → B.postJournal b (map asTx (js ++ ks)) ≡
+      B.postJournal (B.postJournal b (map asTx js)) (map asTx ks)
+    go b [] ks = refl
+    go b (e ∷ es) ks = go (B.postJournal b (asTx e ∷ [])) es ks
+
   private
     readRow : B.Entries → Fin n → Fin m → ℤ
     readRow = B.decode (λ i → Account.normal (lookup accounts i))
@@ -154,6 +165,21 @@ module Books (book : Chart) where
     padRight ' ' 24 (Account.name (lookup accounts i)) Str.++ " " Str.++
     padLeft ' ' 9 (Int.show (readRow entries i (index u))) Str.++ " " Str.++ lookup units (index u)
     where entries = B.entries (close journal)
+
+  daybook : Journal → List String
+  daybook = List.concatMap showEntry
+    where
+    side : Orientation → String
+    side DB = "dr"
+    side CB = "cr"
+
+    showLine : Posting → String
+    showLine (line p a x u) = "  " Str.++ side p Str.++ "  " Str.++
+      padRight ' ' 24 (Account.name (lookup accounts (index a))) Str.++ " " Str.++
+      padLeft ' ' 9 (Nat.show x) Str.++ " " Str.++ lookup units (index u)
+
+    showEntry : Entry → List String
+    showEntry (checked date memo ps _) = (date Str.++ "  " Str.++ memo) ∷ map showLine ps
 
   -- One line per transaction touching this account and commodity, even if
   -- its postings net to zero. The last column is the running balance.

@@ -60,6 +60,14 @@ module Reporting (m : ℕ) where
     sum-δ {ℕ.suc k} zero t = trans (cong (t ∙ᵀ_) (sum-replicate-zero k)) (identityʳ t)
     sum-δ (suc i) t = trans (identityˡ _) (sum-δ i t)
 
+  module Gross = CommutativeMonoid gross
+
+  δ-ε : ∀ (a : Fin n) j → δ a εᵀ j ≡ εᵀ
+  δ-ε a j = at a j (λ put → put εᵀ ≡ εᵀ) refl refl
+
+  δ-∙ : ∀ (a : Fin n) x y j → δ a (x ∙ᵀ y) j ≡ δ a x j ∙ᵀ δ a y j
+  δ-∙ a x y j = at a j (λ put → put (x ∙ᵀ y) ≡ put x ∙ᵀ put y) refl (sym (identityˡ εᵀ))
+
   -- Push a row along a map of account names. No normal sides or prices enter.
   collect : (Fin n → Fin k) → Vector T n → Vector T k
   collect q f j = sum (λ i → δ (q i) (f i) j)
@@ -71,15 +79,12 @@ module Reporting (m : ℕ) where
   collect-map eq f j = sum-cong-≗ λ i → cong (λ a → δ a (f i) j) (eq i)
 
   collect-ε : (q : Fin n → Fin k) → collect q (λ _ → εᵀ) ≗ (λ _ → εᵀ)
-  collect-ε {n} q j = trans
-    (sum-cong-≗ λ i → at (q i) j (λ put → put εᵀ ≡ εᵀ) refl refl)
-    (sum-replicate-zero n)
+  collect-ε {n} q j = trans (sum-cong-≗ λ i → δ-ε (q i) j) (sum-replicate-zero n)
 
   collect-∙ : (q : Fin n → Fin k) (f g : Vector T n) →
     collect q (λ i → f i ∙ᵀ g i) ≗ (λ j → collect q f j ∙ᵀ collect q g j)
   collect-∙ q f g j = trans
-    (sum-cong-≗ λ i → at (q i) j (λ put → put (f i ∙ᵀ g i) ≡ put (f i) ∙ᵀ put (g i))
-      refl (sym (identityˡ εᵀ)))
+    (sum-cong-≗ λ i → δ-∙ (q i) (f i) (g i) j)
     (∑-distrib-+ (λ i → δ (q i) (f i) j) (λ i → δ (q i) (g i) j))
 
   collect-⁻¹ : (q : Fin n → Fin k) (f : Vector T n) →
@@ -93,7 +98,7 @@ module Reporting (m : ℕ) where
   collect-δ q zero t j = trans
     (cong (δ (q zero) t j ∙ᵀ_) (collect-ε (tail q) j)) (identityʳ _)
   collect-δ q (suc i) t j = trans
-    (cong₂ _∙ᵀ_ (at (q zero) j (λ put → put εᵀ ≡ εᵀ) refl refl) (collect-δ (tail q) i t j))
+    (cong₂ _∙ᵀ_ (δ-ε (q zero) j) (collect-δ (tail q) i t j))
     (identityˡ _)
 
   collect-swap : ∀ (q : Fin n → Fin k) x a b →
