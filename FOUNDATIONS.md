@@ -254,6 +254,12 @@ The left asks what we have, net of what we owe. The right asks what happened.
 Agreement is evidence to the extent that we established the two sides
 independently. A fabricated sale can pass a trial balance.
 
+[The balance sheet comes before the close](REPORTS.md) works this out on
+a set of books. Grouping retained earnings, revenue and expenses lets us
+read the equity figure today. To carry it into next year we can also write
+closing entries. Two ways of doing that agree on every operating balance
+and disagree on the gross debits and credits.
+
 ## The wheat grows while the books stand still
 
 A farmer counts 150 bushels where the books show 100. Suppose we establish
@@ -411,13 +417,19 @@ to FIFO.
 
 Cruz Rambaud and colleagues distinguish allowable balances and transactions
 (pp. 74–76) and model reports by quotients (pp. 97–102). For a map of
-accounts $f$, write $(f_*b)(r)=\sum_{f(a)=r}b(a)$. Summing in stages gives
-$(g\circ f)_*=g_*\circ f_*$, and the identity leaves balances alone. This
-is the functorial part of reporting. To interpret histories we also need
-ordered composition, possible failure and, sometimes, requests for evidence.
-A useful research direction is to interpret paths of events as computations
-$S\to M(S)$ and ask which reports respect that composition. The balance group
-is one interpretation among several.
+accounts $f$, write $(f_*b)(r)=\sum_{f(a)=r}b(a)$.
+[Reporting](src/Pacioli/Reporting.agda) proves the functorial laws:
+$(g\circ f)_*=g_*\circ f_*$ and the identity leaves both columns alone.
+[Reconciliation](src/Pacioli/Reconciliation.agda) identifies what the net
+report forgets. Two ledgers give the same net report exactly when transfers
+inside its groups can reconcile their balances. We can even [write the
+transfers in the journal](REPORTS.md#a-witness-to-equality-can-go-in-the-daybook).
+
+To interpret histories we also need ordered composition, possible failure
+and, sometimes, requests for evidence. A useful research direction is to
+interpret paths of events as computations $S\to M(S)$ and ask which reports
+respect that composition. The balance group is one interpretation among
+several.
 
 ## Reading the sources
 

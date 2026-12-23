@@ -6,9 +6,12 @@ How can a debit to cash and a credit to revenue both record an increase?
 Start with [Bookkeeping as syntax, accounting as semantics](FOUNDATIONS.md).
 It follows a sale from T-accounts to the question of what evidence we need
 to recognize a gain, and what posting the journal can erase.
-Continue with [What are we allowed to forget?](ACCOUNTS.md) for the case
-for an account system alongside a type system, from FIFO lots to borrowed pages.
+[The balance sheet comes before the close](REPORTS.md) follows two
+bookkeepers who close the same year. Why does a €5 refund leave them
+€10 apart in both columns of equity?
 
+[What are we allowed to forget?](ACCOUNTS.md) makes the case for an account
+system alongside a type system, from FIFO lots to borrowed pages.
 [The buffer as custodian](CUSTODY.md) follows six bytes through Zig's buffered
 I/O and asks when two parties can agree that a transfer took place.
 [The books can balance forever](TIME.md) asks how a buffer can stay full
@@ -64,6 +67,49 @@ The register shows date, description, change and running balance. Try changing
 97 to 98 in January and run `agda src/Books.agda`. If Agda reports a missing
 `BalancedEntry`, check the named transaction for typos and compare debits with
 credits separately for each unit.
+
+## Group accounts and close the year
+
+[Pacioli.Reports](src/Pacioli/Reports.agda) adds reports to the journal
+language. Give every account exactly one home:
+
+```agda
+open import Pacioli.Reports
+open import Books.Chart using (studio)
+open import Books using (books)
+
+activity : Report studio
+activity = by do
+  group "assets"   DB ("assets:bank" ∷ "assets:cash" ∷ [])
+  group "opening"  CB [ "equity:opening" ]
+  group "earnings" CB ("income:consulting" ∷ "expenses:fees" ∷ [])
+  end
+
+module Activity = View activity
+
+period : Activity.Journal
+period = Activity.project books
+```
+
+Run `agda -I src/Books/Reports.agda` and try:
+
+```agda
+Activity.register period "assets" "EUR"
+Activity.turnover period "assets" "EUR"
+Activity.balance period "assets" "EUR"
+Maybe.map Detail.daybook adjustment
+```
+
+The €40 ATM withdrawal stays in the register with a change of zero.
+Assets show `637 // 40`, a balance of €597. [The last query](src/Books/Reports.agda)
+shows how to reconcile the January and February balances using only
+transfers within a group.
+
+In [Books.YearEnd](src/Books/YearEnd.agda), `operating then balanceSheet`
+composes two reports. `project` reads the journal on the smaller chart.
+`closing` writes entries for the original chart, carrying each group's net
+balance to its first member. Run `agda -I src/Books/YearEnd.agda` and
+compare `daybook detailed` with `Operating.daybook grouped`.
 
 ## Read the same trades three ways
 
