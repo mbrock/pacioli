@@ -5,7 +5,8 @@ module Books.YearEnd where
 open import Pacioli.Reports
 open import Data.Integer.Base using (+_)
 open import Data.List.Base using (length; map)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Data.String.Base using (String)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans)
 
 company : Chart
 company = chart
@@ -75,14 +76,7 @@ module Sheet = View balanceSheet
 sheet : Sheet.Journal
 sheet = Sheet.project trial
 
-direct : Report company
-direct = by do
-  group "bank"   DB [ "bank" ]
-  group "equity" CB ("retained" ∷ "consulting" ∷ "sales" ∷ "returns" ∷ "fees" ∷ "shipping" ∷ [])
-  group "loan"   CB [ "loan" ]
-  end
-
-module Direct = View direct
+module Direct = View (operating then balanceSheet)
 
 one-pass : map Sheet.Entry.postings sheet ≡ map Direct.Entry.postings (Direct.project year)
 one-pass = refl
@@ -97,11 +91,16 @@ before-closing : Sheet.turnover sheet "equity" "EUR" ≡ 18 // 185
 before-closing = refl
 
 -- Now actually write the entries, either in the detail or on the five accounts.
+private
+  date memo : String
+  date = "2026-12-31"
+  memo = "Close to retained earnings"
+
 detailed : Journal
-detailed = Direct.closing "2026-12-31" "Close to retained earnings" year
+detailed = Direct.closing date memo year
 
 grouped : Operating.Journal
-grouped = Sheet.closing "2026-12-31" "Close to retained earnings" trial
+grouped = Sheet.closing date memo trial
 
 five : length detailed ≡ 5
 five = refl
@@ -109,13 +108,16 @@ five = refl
 two : length grouped ≡ 2
 two = refl
 
+-- All five operating balances agree, including the two cleared accounts.
+after-either-close = InStages.closing operating balanceSheet date memo year
+
 retained : balance (year ++ detailed) "retained" "EUR" ≡ + 167
 retained = refl
 
 same-retained : Operating.balance (trial ++ grouped) "retained" "EUR" ≡ + 167
-same-retained = refl
+same-retained = trans (sym (after-either-close "retained" "EUR")) retained
 
-cleared : Direct.closing "2026-12-31" "Close again" (year ++ detailed) ≡ []
+cleared : Direct.closing date "Close again" (year ++ detailed) ≡ []
 cleared = refl
 
 -- Grouping first let the €5 refund offset revenue before the sweep.

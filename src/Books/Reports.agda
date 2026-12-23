@@ -9,7 +9,8 @@ open import Pacioli.Reports
 open import Data.Integer.Base using (+_)
 open import Data.List.Base using (map)
 open import Data.Maybe.Base as Maybe using (Maybe; just; nothing)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Data.Product.Base using (proj₁)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl)
 
 activity : Report studio
 activity = by do
@@ -49,6 +50,12 @@ adjustment = Activity.reconcile "2026-02-28" "Reconcile cash" january books
 
 matches : Maybe.map (map Detail.Entry.postings) adjustment ≡ just (map Detail.Entry.postings february)
 matches = refl
+
+same-report : Activity.Agreement january books
+same-report = proj₁ (Activity.reconciled "2026-02-28" "Reconcile cash" january books)
+
+bank-changed : Detail.balance january "assets:bank" "EUR" ≢ Detail.balance books "assets:bank" "EUR"
+bank-changed ()
 
 already-agree : Activity.reconcile "2026-02-28" "Reconcile cash" books books ≡ just []
 already-agree = refl

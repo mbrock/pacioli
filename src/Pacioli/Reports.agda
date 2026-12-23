@@ -10,6 +10,7 @@ open import Data.List.Base using (List; length; map; filter)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
 open import Data.List.NonEmpty.Base as NE public using (_∷_; [_])
+open import Data.List.Properties using (map-∘)
 open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -17,7 +18,9 @@ import Data.Nat.Base as ℕ
 open import Data.Product.Base using (∃; _×_; _,_; proj₁; proj₂)
 open import Data.String.Base using (String)
 open import Function.Base using (id; _∘_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; refl; sym; trans; cong₂)
+open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
+open import Function.Construct.Composition using (_⇔-∘_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; refl; sym; trans; cong; cong₂)
 open import Relation.Nullary.Decidable.Core using (Dec; yes; no; True; toWitness)
 open import Relation.Nullary.Negation.Core using (¬_)
 
@@ -80,50 +83,56 @@ private
 EachAccountOnce : ∀ {source} → List (Group source) → Set
 EachAccountOnce gs = True (partition? gs)
 
+-- Keep the two maps, so a report on a report needs no second declaration
+-- of the original accounts. Only the forward map is used to read the books.
 record Report (source : Chart) : Set where
-  constructor by
+  constructor quotient
   field
-    groups : List (Group source)
-    {{unique}} : UniqueAccounts (headings groups)
-    {{complete}} : EachAccountOnce groups
-
-module View {source : Chart} (report : Report source) where
-  open Report report
+    destinations : List Account
+    {{unique}} : UniqueAccounts destinations
+    bucket : Fin (length (Chart.accounts source)) → Fin (length destinations)
+    representative : Fin (length destinations) → Fin (length (Chart.accounts source))
+    covers : bucket ∘ representative ≗ id
 
   target : Chart
-  target = chart (headings groups) (Chart.units source) {{unique}} {{Chart.uniqueUnits source}}
+  target = chart destinations (Chart.units source) {{unique}} {{Chart.uniqueUnits source}}
 
+-- Member order does not affect the sums. The first member carries
+-- the balance if we choose to write closing entries.
+by : ∀ {source} (groups : List (Group source)) →
+  {{unique : UniqueAccounts (headings groups)}} → {{complete : EachAccountOnce groups}} → Report source
+by gs {{unique}} {{complete}} = quotient (headings gs) {{unique}} (proj₁ ∘ assignment) (first gs)
+  (λ j → only (proj₂ (assignment (first gs j))) (listed gs j))
+  where assignment = toWitness {a? = partition? gs} complete
+
+infixl 5 _then_
+_then_ : ∀ {source} (p : Report source) → Report (Report.target p) → Report source
+p then q = quotient Q.destinations {{Q.unique}} (Q.bucket ∘ P.bucket)
+  (P.representative ∘ Q.representative)
+  (λ j → trans (cong Q.bucket (P.covers (Q.representative j))) (Q.covers j))
+  where module P = Report p; module Q = Report q
+
+module View {source : Chart} (report : Report source) where
+  open Report report public using (target; bucket; representative; covers)
   open Books target public
 
   private
     m = length (Chart.units source)
     n = length (Chart.accounts source)
-    k = length (headings groups)
+    k = length (Chart.accounts target)
     module Source = Books source
     module A = Accounting m k
     module L = Bookkeeping m n
     module R = Bookkeeping m k
     open Reporting m
-    assignment = toWitness {a? = partition? groups} complete
-
-  bucket : Fin n → Fin k
-  bucket i = proj₁ (assignment i)
-
-  -- Member order does not affect the sums. The first member carries
-  -- the balance if we choose to write closing entries.
-  representative : Fin k → Fin n
-  representative = first groups
-
-  covers : bucket ∘ representative ≗ id
-  covers j = only (proj₂ (assignment (representative j))) (listed groups j)
 
   module Projection = Along bucket
   module QuotientReport = Quotient bucket representative covers
 
-  private
-    relabel : Source.Posting → Posting
-    relabel (Source.line p a x u) = line p (named (bucket (index a))) x u
+  relabel : Source.Posting → Posting
+  relabel (Source.line p a x u) = line p (named (bucket (index a))) x u
 
+  private
     project-row : ∀ ps → collect bucket (Source.row ps) ≗ row (map relabel ps)
     project-row [] = collect-ε bucket
     project-row (Source.line p a x u ∷ ps) j = trans
@@ -162,22 +171,29 @@ module View {source : Chart} (report : Report source) where
     (G.reflexive (issued date memo js (Sweep.closing (Source.close js)) i))
     (G.trans (Sweep.closed (Source.close js) i) (G.reflexive (collect-cong representative (project-close js) i)))
 
-  unchanged : ∀ date memo js j → R.entries (close (project (js ++ closing date memo js))) j G.≈
-    R.entries (close (project js)) j
-  unchanged date memo js j = G.trans (G.reflexive (sym (project-close after j)))
-    (G.trans (collect-net bucket (L.entries (Source.close after)) (collect representative before)
-      (closed date memo js) j) (G.reflexive (QuotientReport.section before j)))
+  Agreement : Source.Journal → Source.Journal → Set
+  Agreement js ks = SameBalances (project js) (project ks)
+
+  agreement : ∀ js ks → Internal.SameReport (Source.close js) (Source.close ks) ⇔ Agreement js ks
+  agreement js ks = same-balances (project js) (project ks) ⇔-∘ mk⇔
+    (λ eq j → G.trans (G.sym (left j)) (G.trans (eq j) (right j)))
+    (λ eq j → G.trans (left j) (G.trans (eq j) (G.sym (right j))))
+    where
+    left  = λ j → G.reflexive (project-close js j)
+    right = λ j → G.reflexive (project-close ks j)
+
+  unchanged : ∀ date memo js → Agreement (js ++ closing date memo js) js
+  unchanged date memo js = Equivalence.to (same-balances (project after) (project js)) λ j →
+    G.trans (G.reflexive (sym (project-close after j)))
+      (G.trans (collect-net bucket (L.entries (Source.close after)) (collect representative before)
+        (closed date memo js) j) (G.reflexive (QuotientReport.section before j)))
     where
     after = js ++ closing date memo js
     before = R.entries (close (project js))
 
-  Agreement : Source.Journal → Source.Journal → Set
-  Agreement js ks = Internal.SameReport (Source.close js) (Source.close ks)
-
   Outcome : Source.Journal → Source.Journal → Maybe Source.Journal → Set
   Outcome js ks nothing = ¬ Agreement js ks
-  Outcome js ks (just additions) = Agreement js ks ×
-    (∀ i → L.entries (Source.close (js ++ additions)) i G.≈ L.entries (Source.close ks) i)
+  Outcome js ks (just additions) = Agreement js ks × Source.SameBalances (js ++ additions) ks
 
   private
     decide : (date memo : String) → ∀ js ks → ∃ (Outcome js ks)
@@ -186,13 +202,60 @@ module View {source : Chart} (report : Report source) where
       b = Source.close js
       c = Source.close ks
       ts = Sweep.plan b c
-      answer : Dec (Agreement js ks) → ∃ (Outcome js ks)
-      answer (no different) = nothing , different
-      answer (yes same) = just (issue date memo ts) , same ,
-        λ i → G.trans (G.reflexive (issued date memo js ts i)) (Sweep.sufficient b c same i)
+      additions = issue date memo ts
+      answer : Dec (Internal.SameReport b c) → ∃ (Outcome js ks)
+      answer (no different) = nothing , different ∘ Equivalence.from (agreement js ks)
+      answer (yes same) = just additions , Equivalence.to (agreement js ks) same ,
+        Equivalence.to (Source.same-balances (js ++ additions) ks)
+          (λ i → G.trans (G.reflexive (issued date memo js ts i)) (Sweep.sufficient b c same i))
 
   reconcile : (date memo : String) → Source.Journal → Source.Journal → Maybe Source.Journal
   reconcile date memo js ks = proj₁ (decide date memo js ks)
 
   reconciled : ∀ date memo js ks → Outcome js ks (reconcile date memo js ks)
   reconciled date memo js ks = proj₂ (decide date memo js ks)
+
+module InStages {source : Chart} (p : Report source) (q : Report (Report.target p)) where
+  private
+    module Source = Books source
+    module P = View p
+    module Q = View q
+    module Direct = View (p then q)
+    m = length (Chart.units source)
+    module L = Bookkeeping m (length (Chart.accounts source))
+    module M = Bookkeeping m (length (Chart.accounts P.target))
+    module R = Bookkeeping m (length (Chart.accounts Q.target))
+    module G = AbelianGroup M.R.P.abelianGroup
+    open Reporting m
+
+  -- Reporting in stages agrees line for line, before we even post the journal.
+  postings : ∀ js → map Q.Entry.postings (Direct.project js) ≡
+    map Q.Entry.postings (Q.project (P.project js))
+  postings [] = refl
+  postings (Source.checked _ _ ps _ ∷ js) =
+    cong₂ _∷_ (map-∘ {g = Q.relabel} {f = P.relabel} ps) (postings js)
+
+  totals : ∀ js → R.entries (Direct.close (Direct.project js)) ≗
+    R.entries (Q.close (Q.project (P.project js)))
+  totals js j = trans (sym (Direct.project-close js j))
+    (trans (sym (collect-∘ P.bucket Q.bucket (L.entries (Source.close js)) j))
+      (trans (collect-cong Q.bucket (P.project-close js) j) (Q.project-close (P.project js) j)))
+
+  -- Closing before or after the first projection agrees on every intermediate
+  -- balance. The two sets of closing entries need not have the same turnover.
+  closing : ∀ date memo js → P.SameBalances (P.project (js ++ Direct.closing date memo js))
+    (P.project js ++ Q.closing date memo (P.project js))
+  closing date memo js = Equivalence.to (P.same-balances (P.project after) grouped) λ i →
+    G.trans (G.reflexive (sym (P.project-close after i)))
+      (G.trans (collect-net P.bucket (L.entries (Source.close after)) (collect Direct.representative final)
+        (Direct.closed date memo js) i)
+        (G.trans (G.reflexive (lift i)) (G.sym (Q.closed date memo (P.project js) i))))
+    where
+    after = js ++ Direct.closing date memo js
+    grouped = P.project js ++ Q.closing date memo (P.project js)
+    final = R.entries (Direct.close (Direct.project js))
+    lift : collect P.bucket (collect Direct.representative final) ≗
+      collect Q.representative (R.entries (Q.close (Q.project (P.project js))))
+    lift j = trans (collect-∘ Direct.representative P.bucket final j)
+      (trans (collect-map (λ a → P.covers (Q.representative a)) final j)
+        (collect-cong Q.representative (totals js) j))

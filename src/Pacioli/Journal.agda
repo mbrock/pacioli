@@ -22,6 +22,7 @@ open import Data.String.Base as Str using (String; padLeft; padRight)
 import Data.String.Literals as Literals
 open import Data.Unit.Base public using (tt)
 import Data.Vec.Base as Vec
+open import Function.Bundles using (_⇔_; mk⇔)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Relation.Nullary.Decidable.Core using (True; toWitness)
 
@@ -142,14 +143,31 @@ module Books (book : Chart) where
     go b (e ∷ es) ks = go (B.postJournal b (asTx e ∷ [])) es ks
 
   private
+    normal : Fin n → Orientation
+    normal i = Account.normal (lookup accounts i)
+
     readRow : B.Entries → Fin n → Fin m → ℤ
-    readRow = B.decode (λ i → Account.normal (lookup accounts i))
+    readRow = B.decode normal
 
     movement : AccountName → Commodity → Entry → ℤ
     movement a u e = readRow (row (Entry.postings e)) (index a) (index u)
 
   balance : Journal → AccountName → Commodity → ℤ
   balance journal a u = readRow (B.entries (close journal)) (index a) (index u)
+
+  SameBalances : Journal → Journal → Set
+  SameBalances js ks = ∀ a u → balance js a u ≡ balance ks a u
+
+  same-balances : ∀ js ks → (∀ i → B.entries (close js) i A.P.≈ᵀ B.entries (close ks) i) ⇔
+    SameBalances js ks
+  same-balances js ks = mk⇔
+    (λ { eq (named i) (named j) → Iso.⟦⟧-cong (reading i) {xs i} {ys i} (eq i) j })
+    (λ eq i → Iso.injective (reading i) (λ j → eq (named i) (named j)))
+    where
+    module Iso = B.R.ToℤᵛGroup.IsGroupIsomorphism
+    reading = λ i → B.R.reading-iso (normal i)
+    xs = B.entries (close js)
+    ys = B.entries (close ks)
 
   -- Gross debits and credits, regardless of normal side.
   turnover : Journal → AccountName → Commodity → T-Account ℕ
