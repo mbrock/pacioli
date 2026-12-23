@@ -6,11 +6,12 @@ open import Algebra.Bundles using (AbelianGroup)
 open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Fin.Properties using (_≟_; all?)
+open import Data.Integer.Base using (_+_)
 open import Data.List.Base using (List; length; map; filter)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
 open import Data.List.NonEmpty.Base as NE public using (_∷_; [_])
-open import Data.List.Properties using (map-∘)
+open import Data.List.Properties using (map-∘; map-++)
 open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe.Base using (Maybe; just; nothing)
@@ -112,22 +113,22 @@ p then q = quotient Q.destinations {{Q.unique}} (Q.bucket ∘ P.bucket)
   (λ j → trans (cong Q.bucket (P.covers (Q.representative j))) (Q.covers j))
   where module P = Report p; module Q = Report q
 
-module View {source : Chart} (report : Report source) where
-  open Report report public using (target; bucket; representative; covers)
-  open Books target public
+-- The same change of names works in both directions: group by line,
+-- or put each line on its chosen representative.
+module Rename (source : Chart) (destinations : List Account) {{unique : UniqueAccounts destinations}}
+  (bucket : Fin (length (Chart.accounts source)) → Fin (length destinations)) where
+  open Books (chart destinations (Chart.units source) {{unique}} {{Chart.uniqueUnits source}})
 
   private
     m = length (Chart.units source)
     n = length (Chart.accounts source)
-    k = length (Chart.accounts target)
+    k = length destinations
     module Source = Books source
     module A = Accounting m k
     module L = Bookkeeping m n
     module R = Bookkeeping m k
     open Reporting m
-
-  module Projection = Along bucket
-  module QuotientReport = Quotient bucket representative covers
+    module Projection = Along bucket
 
   relabel : Source.Posting → Posting
   relabel (Source.line p a x u) = line p (named (bucket (index a))) x u
@@ -148,6 +149,11 @@ module View {source : Chart} (report : Report source) where
   project : Source.Journal → Journal
   project = map entry
 
+  projected-sum : ∀ js ks a u → balance (project (js ++ ks)) a u ≡
+    balance (project js) a u + balance (project ks) a u
+  projected-sum js ks a u = trans (cong (λ es → balance es a u) (map-++ entry js ks))
+    (balance-sum (project js) (project ks) a u)
+
   project-close : ∀ js → collect bucket (L.entries (Source.close js)) ≗ R.entries (close (project js))
   project-close js = Projection.post-related (Source.close []) (close []) (collect-ε bucket) (steps js)
     where
@@ -155,16 +161,41 @@ module View {source : Chart} (report : Report source) where
     steps [] = []
     steps (e ∷ es) = project-row (Source.Entry.postings e) ∷ steps es
 
+module View {source : Chart} (report : Report source) where
+  open Report report public using (target; bucket; representative; covers)
+  open Books target public
+  open Rename source (Report.destinations report) {{Report.unique report}} bucket public
+  open Rename target (Chart.accounts source) {{Chart.uniqueAccounts source}} representative public
+    using () renaming (project to lift; project-close to lift-close)
+
   private
+    m = length (Chart.units source)
+    module Source = Books source
+    module L = Bookkeeping m (length (Chart.accounts source))
+    module R = Bookkeeping m (length (Chart.accounts target))
+    open Reporting m
     module Internal = Reconciliation m bucket
     module Sweep = Internal.Using representative covers
-    module G = AbelianGroup A.P.abelianGroup
-    open import Algebra.Properties.AbelianGroup A.P.abelianGroup using (∙-cancelˡ)
+    module G = AbelianGroup L.R.P.abelianGroup
+    open import Algebra.Properties.AbelianGroup L.R.P.abelianGroup using (∙-cancelˡ)
     open Adjustments source bucket
 
-  -- Both operations return additions to the original, detailed journal.
+  module Projection = Along bucket
+  module QuotientReport = Quotient bucket representative covers
+
+  project-lift : ∀ js → SameBalances (project (lift js)) js
+  project-lift js = Equivalence.to (same-balances (project (lift js)) js) λ j → G.reflexive
+    (trans (sym (project-close (lift js) j))
+      (trans (collect-cong bucket (λ i → sym (lift-close js i)) j) (QuotientReport.section (R.entries (close js)) j)))
+
+  -- Closing and reconciliation return additions to the original, detailed journal.
   closing : (date memo : String) → Source.Journal → Source.Journal
   closing date memo js = issue date memo (Sweep.closing (Source.close js))
+
+  closing-cong : ∀ date memo js ks → Sweep.SameTemporary (Source.close js) (Source.close ks) →
+    closing date memo js ≡ closing date memo ks
+  closing-cong date memo js ks same = cong (issue date memo)
+    (Sweep.closing-cong (Source.close js) (Source.close ks) same)
 
   closed : ∀ date memo js i → L.entries (Source.close (js ++ closing date memo js)) i G.≈
     collect representative (R.entries (close (project js))) i
@@ -221,10 +252,9 @@ module View {source : Chart} (report : Report source) where
   -- The next sweep ignores the entire cleared past, even at list equality.
   restart : ∀ date memo before during → Cleared before →
     closing date memo (before ++ during) ≡ closing date memo during
-  restart date memo before during zeroed = cong (issue date memo)
-    (Sweep.closing-cong (Source.close (before ++ during)) (Source.close during) λ i temp →
-      G.trans (G.reflexive (Source.close-sum before during i))
-        (G.trans (G.∙-congʳ (zeroed i temp)) (G.identityˡ _)))
+  restart date memo before during zeroed = closing-cong date memo (before ++ during) during λ i temp →
+    G.trans (G.reflexive (Source.close-sum before during i))
+      (G.trans (G.∙-congʳ (zeroed i temp)) (G.identityˡ _))
 
   reclose : ∀ date memo js → Cleared js → closing date memo js ≡ []
   reclose date memo js zeroed = cong (issue date memo) (Sweep.nothing-to-close (Source.close js) zeroed)

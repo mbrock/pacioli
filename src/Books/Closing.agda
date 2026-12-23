@@ -2,12 +2,14 @@
 
 module Books.Closing where
 
-open import Pacioli.Reports
-open import Books.YearEnd using (module Operating; module Sheet; trial; grouped)
+open import Pacioli.ClosingEntries
+open import Books.YearEnd using (module Operating; module Sheet; balanceSheet; opening; trial; grouped)
 open import Books.Statements using (january)
 open import Data.Bool.Base using (false)
-open import Data.Integer.Base using (+_)
+open import Data.Fin.Patterns using (0F; 1F; 2F)
+open import Data.Integer.Base using (+_; -_)
 open import Data.Product.Base using (proj₂)
+open import Function.Bundles using (Equivalence)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
 open import Relation.Nullary.Decidable.Core using (does; toWitness)
 
@@ -51,9 +53,52 @@ one-entry = refl
 two-transfers : turnover grouped "retained" "EUR" ≡ 13 // 120
 two-transfers = refl
 
+-- The companion of the balance sheet, checked against its choice of carriers.
+income : Report Operating.target
+income = by do
+  group "profit"   DB ("retained" ∷ "bank" ∷ "loan" ∷ [])
+  group "revenue"  CB [ "revenue" ]
+  group "expenses" DB [ "expenses" ]
+  end
+
+module Pair = Paired balanceSheet income {{tt}}
+open Pair
+
+-- Read the compound entry alone.
+profit : fromClose compound "profit" "EUR" ≡ + 107
+profit = refl
+
+-- Or start with just the three figures and regenerate both transfers.
+summary : Income.Journal
+summary = do
+  Income.transaction "2026" "Income statement" do
+    Income.dr "profit"   107 "EUR"
+    Income.dr "expenses"  13 "EUR"
+    Income.cr "revenue"  120 "EUR"
+    end
+  end
+
+matches : Income.SameBalances summary (Income.project trial)
+matches (named 0F) (named 0F) = refl
+matches (named 1F) (named 0F) = refl
+matches (named 2F) (named 0F) = refl
+
+recovered = proj₂ (Equivalence.to (audit trial summary matches compound) accepted)
+
+regenerated : fromIncome "2026-12-31" "Close to retained earnings" summary ≡ grouped
+regenerated = from-income "2026-12-31" "Close to retained earnings" trial summary matches
+
+-- Adding the opening balances a second time doesn't affect the income
+-- lines at all. The audit still refuses the change in position.
+doubled : does (audit? summary (compound ++ project opening)) ≡ false
+doubled = refl
+
 -- Even with a hand-written close, the next journal is exactly the one we
 -- would generate from January in isolation.
 month : Journal
 month = project january
 
 fresh-start = Sheet.restart "2027-01-31" "January" (trial ++ compound) month (proj₂ accepted)
+
+loss : fromClose (Sheet.closing "2027-01-31" "January" month) "profit" "EUR" ≡ - (+ 5)
+loss = refl

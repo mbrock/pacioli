@@ -162,6 +162,9 @@ module Books (book : Chart) where
     normal : Fin n → Orientation
     normal i = Account.normal (lookup accounts i)
 
+    module Iso = B.R.ToℤᵛGroup.IsGroupIsomorphism
+    reading = λ i → B.R.reading-iso (normal i)
+
     readRow : B.Entries → Fin n → Fin m → ℤ
     readRow = B.decode normal
 
@@ -170,6 +173,14 @@ module Books (book : Chart) where
 
   balance : Journal → AccountName → Commodity → ℤ
   balance journal a u = readRow (B.entries (close journal)) (index a) (index u)
+
+  balance-empty : ∀ a u → balance [] a u ≡ Int.0ℤ
+  balance-empty (named i) (named j) = Iso.ε-homo (reading i) j
+
+  balance-sum : ∀ js ks a u → balance (js ++ ks) a u ≡ balance js a u Int.+ balance ks a u
+  balance-sum js ks (named i) (named j) = trans
+    (cong (λ t → B.R.readVector (normal i) t j) (close-sum js ks i))
+    (Iso.∙-homo (reading i) (B.entries (close js) i) (B.entries (close ks) i) j)
 
   SameBalances : Journal → Journal → Set
   SameBalances js ks = ∀ a u → balance js a u ≡ balance ks a u
@@ -180,8 +191,6 @@ module Books (book : Chart) where
     (λ { eq (named i) (named j) → Iso.⟦⟧-cong (reading i) {xs i} {ys i} (eq i) j })
     (λ eq i → Iso.injective (reading i) (λ j → eq (named i) (named j)))
     where
-    module Iso = B.R.ToℤᵛGroup.IsGroupIsomorphism
-    reading = λ i → B.R.reading-iso (normal i)
     xs = B.entries (close js)
     ys = B.entries (close ks)
 

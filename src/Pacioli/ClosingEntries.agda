@@ -1,0 +1,113 @@
+{-# OPTIONS --safe #-}
+
+module Pacioli.ClosingEntries where
+
+open import Data.Fin.Properties using (all?)
+open import Data.Integer.Base using (ℤ; _+_; -_)
+open import Data.Integer.Properties using (_≟_; +-0-abelianGroup; +-identityʳ; +-inverseˡ)
+open import Data.List.Base using (length)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; map)
+open import Data.String.Base using (String)
+open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
+open import Function.Construct.Composition using (_⇔-∘_)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; sym; cong)
+open import Relation.Nullary.Decidable.Core using (Dec; _×?_; map′; True; toWitness)
+
+open import Pacioli.Companion using (module Companion)
+open import Pacioli.Reports public
+
+Companions : ∀ {source} → Report source → Report source → Set
+Companions position income = True (Companion.shape? Q.bucket Q.representative Q.covers (Report.bucket income))
+  where module Q = Report position
+
+-- Check the two charts once. The names and normal readings are up to the
+-- bookkeeper. Only the position report's choice of carriers matters here.
+module Paired {source : Chart} (position income : Report source) {{ok : Companions position income}} where
+  module Position = View position
+  module Income = View income
+
+  private
+    module Source = Books source
+    module Test = Companion Position.bucket Position.representative Position.covers Income.bucket
+    module Net = Test.Balances (length (Chart.units source))
+    shape = toWitness {a? = Test.shape?} ok
+    open import Algebra.Properties.AbelianGroup +-0-abelianGroup using (identityʳ-unique; inverseˡ-unique)
+
+  -- The isolated closing journal gives every signed income line in reverse.
+  fromClose : Source.Journal → Income.AccountName → Income.Commodity → ℤ
+  fromClose cs a u = - Income.balance (Income.project cs) a u
+
+  Fits : Income.Journal → Source.Journal → Set
+  Fits summary cs = Position.Agreement cs [] × (∀ a u → fromClose cs a u ≡ Income.balance summary a u)
+
+  audit? : ∀ summary cs → Dec (Fits summary cs)
+  audit? summary cs = matches? Position.target (Position.balance (Position.project cs)) (Position.balance [])
+    ×? matches? Income.target (fromClose cs) (Income.balance summary)
+    where
+    matches? : ∀ book (f g : Books.AccountName book → Books.Commodity book → ℤ) →
+      Dec (∀ a u → f a u ≡ g a u)
+    matches? book f g = map′ (λ { ok (named i) (named j) → ok i j })
+      (λ eq i j → eq (named i) (named j))
+      (all? λ i → all? λ j → f (named i) (named j) ≟ g (named i) (named j))
+
+  private
+    reset : ∀ js → Position.Cleared js ⇔ Income.Agreement js []
+    reset js = mk⇔
+      (λ clear → Equivalence.to (Income.agreement js []) (Net.enough (proj₁ shape) b z clear))
+      (λ same → Net.reads (proj₂ shape) b z (Equivalence.from (Income.agreement js []) same))
+      where b = Source.close js; z = Source.close []
+
+  -- This test needs only the proposed entries and the pre-close income
+  -- statement. We need not know the old position to check that it didn't move.
+  audit : ∀ js summary → Income.SameBalances summary (Income.project js) →
+    ∀ cs → Position.IsClose js cs ⇔ Fits summary cs
+  audit js summary matches cs = mk⇔ (map (to preserves) (to reverses)) (map (from preserves) (from reverses))
+    where
+    open Equivalence using (to; from)
+
+    preserves : Position.Agreement (js ++ cs) js ⇔ Position.Agreement cs []
+    preserves = mk⇔
+      (λ same a u → trans (identityʳ-unique _ _ (trans (sym (Position.projected-sum js cs a u)) (same a u)))
+        (sym (Position.balance-empty a u)))
+      (λ silent a u → trans (Position.projected-sum js cs a u)
+        (trans (cong (Position.balance (Position.project js) a u +_)
+          (trans (silent a u) (Position.balance-empty a u))) (+-identityʳ _)))
+
+    reverses : Position.Cleared (js ++ cs) ⇔ (∀ a u → fromClose cs a u ≡ Income.balance summary a u)
+    reverses = mk⇔
+      (λ zero a u → sym (trans (matches a u) (inverseˡ-unique _ _ (trans (sym (Income.projected-sum js cs a u))
+        (trans (zero a u) (Income.balance-empty a u))))))
+      (λ read a u → trans (Income.projected-sum js cs a u)
+        (trans (cong (_+ Income.balance (Income.project cs) a u) (sym (trans (read a u) (matches a u))))
+          (trans (+-inverseˡ (Income.balance (Income.project cs) a u)) (sym (Income.balance-empty a u)))))
+      ⇔-∘ reset (js ++ cs)
+
+  -- At fixed labels the exact list contains neither more nor less
+  -- information than the net income lines.
+  receipt : ∀ date memo js ks → Income.Agreement js ks ⇔
+    (Position.closing date memo js ≡ Position.closing date memo ks)
+  receipt date memo js ks = mk⇔
+    (λ same → Position.closing-cong date memo js ks (Net.reads (proj₂ shape) (Source.close js) (Source.close ks)
+      (Equivalence.from (Income.agreement js ks) same)))
+    (λ eq a u → trans (sym (read js a u))
+      (trans (cong (λ cs → fromClose cs a u) eq) (read ks a u)))
+    where
+    read = λ es → proj₂ (Equivalence.to
+      (audit es (Income.project es) (λ _ _ → refl) (Position.closing date memo es))
+      (Position.unchanged date memo es , Position.cleared date memo es))
+
+  -- Generate the actual entries from just a balanced summary. Any books
+  -- with these income balances will do, so use the chosen representatives.
+  fromIncome : (date memo : String) → Income.Journal → Source.Journal
+  fromIncome date memo summary = Position.closing date memo (Income.lift summary)
+
+  round-trip : ∀ date memo summary → Fits summary (fromIncome date memo summary)
+  round-trip date memo summary = Equivalence.to
+    (audit js summary (λ a u → sym (Income.project-lift summary a u)) (fromIncome date memo summary))
+    (Position.unchanged date memo js , Position.cleared date memo js)
+    where js = Income.lift summary
+
+  from-income : ∀ date memo js summary → Income.SameBalances summary (Income.project js) →
+    fromIncome date memo summary ≡ Position.closing date memo js
+  from-income date memo js summary same = Equivalence.to (receipt date memo (Income.lift summary) js)
+    (λ a u → trans (Income.project-lift summary a u) (same a u))
