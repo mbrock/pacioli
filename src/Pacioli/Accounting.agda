@@ -11,6 +11,7 @@ open import Data.Nat.Base using (ℕ)
 open import Data.Vec.Functional as V using (Vector; replicate)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Product.Base using (_,_; proj₁; Σ-syntax)
+open import Relation.Binary.PropositionalEquality.Core using (_≗_; subst)
 
 open import Pacioli.Core
 open import Pacioli.Vectors using (module NonNegativeVectors)
@@ -37,7 +38,7 @@ module Accounting (m n : ℕ) where
   open import Relation.Binary.Reasoning.Setoid setoid
 
   open import Algebra.Properties.CommutativeMonoid.Sum commutativeMonoid
-    using (sum; ∑-distrib-+)
+    using (sum; sum-cong-≗; ∑-distrib-+)
   open import Algebra.Properties.AbelianGroup P.abelianGroup
     using (⁻¹-∙-comm; ε⁻¹≈ε)
 
@@ -53,6 +54,9 @@ module Accounting (m n : ℕ) where
 
   Balanced : Row → Set
   Balanced f = total f ≈ᵀ εᵀ
+
+  balanced-cong : ∀ {f g : Row} → f ≗ g → Balanced f → Balanced g
+  balanced-cong eq = subst (_≈ᵀ εᵀ) (sum-cong-≗ eq)
 
   Tx : Set
   Tx = Σ[ f ∈ Row ] Balanced f

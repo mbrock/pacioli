@@ -23,7 +23,8 @@ open import Data.Unit.Base public using (tt)
 import Data.Vec.Base as Vec
 open import Relation.Nullary.Decidable.Core using (True; toWitness)
 
-open import Pacioli.Core public using (Orientation; DB; CB)
+open import Pacioli.Core public using (Orientation; DB; CB; T-Account; _//_)
+open import Pacioli.Core using (debit; credit)
 open import Pacioli.Accounting using (module Accounting)
 open import Pacioli.Ledger using (module Bookkeeping)
 open import Pacioli.Solvency using (module Liquidity)
@@ -60,12 +61,15 @@ instance
     ; fromString = λ s {{ok}} → named (found (find s) ok) }
     where find = λ s → List.findIndexᵇ (λ x → primStringEquality s (label x)) names
 
+UniqueAccounts : List Account → Set
+UniqueAccounts accounts = T (distinct (map Account.name accounts))
+
 record Chart : Set where
   constructor chart
   field
     accounts : List Account
     units : List String
-    {{uniqueAccounts}} : T (distinct (map Account.name accounts))
+    {{uniqueAccounts}} : UniqueAccounts accounts
     {{uniqueUnits}} : T (distinct units)
 
 module Books (book : Chart) where
@@ -93,12 +97,13 @@ module Books (book : Chart) where
   dr = line DB
   cr = line CB
 
-  private
-    row : List Posting → B.Entries
-    row [] i = A.P.εᵀ
-    row (line p a q u ∷ rest) i =
-      A.δ (index a) (A.P.embed p amount) i A.P.∙ᵀ row rest i
-      where amount = (Vec.replicate m 0) Vec.[ index u ]≔ q
+  oneUnit : Commodity → ℕ → A.Amount
+  oneUnit u q = (Vec.replicate m 0) Vec.[ index u ]≔ q
+
+  row : List Posting → B.Entries
+  row [] i = A.P.εᵀ
+  row (line p a q u ∷ rest) i =
+    A.δ (index a) (A.P.embed p (oneUnit u q)) i A.P.∙ᵀ row rest i
 
   record Entry : Set where
     constructor checked
@@ -119,9 +124,8 @@ module Books (book : Chart) where
   Journal : Set
   Journal = List Entry
 
-  private
-    asTx : Entry → A.Tx
-    asTx (checked _ _ ps ok) = row ps , ok
+  asTx : Entry → A.Tx
+  asTx (checked _ _ ps ok) = row ps , ok
 
   close : Journal → B.Ledger
   close journal = B.postJournal (B.ledger (λ _ → A.P.εᵀ) (A.total-ε n)) (map asTx journal)
@@ -135,6 +139,11 @@ module Books (book : Chart) where
 
   balance : Journal → AccountName → Commodity → ℤ
   balance journal a u = readRow (B.entries (close journal)) (index a) (index u)
+
+  -- Gross debits and credits, regardless of normal side.
+  turnover : Journal → AccountName → Commodity → T-Account ℕ
+  turnover journal a u = Vec.lookup (debit t) (index u) // Vec.lookup (credit t) (index u)
+    where t = B.entries (close journal) (index a)
 
   -- Extra stock needed before the first entry to avoid an overdraft.
   minimumOpening : Journal → AccountName → Commodity → ℕ
