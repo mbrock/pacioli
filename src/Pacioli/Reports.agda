@@ -51,9 +51,15 @@ private
   singleton? (x ∷ []) = yes (x , refl)
   singleton? (_ ∷ _ ∷ _) = no λ { (_ , ()) }
 
-  only : ∀ {A : Set} {xs : List A} {x y} → xs ≡ x ∷ [] → y ∈ xs → x ≡ y
-  only refl (here eq) = sym eq
-  only refl (there ())
+  -- Read the first hit directly. Extracting it from the partition proof
+  -- would recheck the whole chart at each edge of each reconstruction.
+  single : ∀ {A : Set} (xs : List A) → (∃ λ x → xs ≡ x ∷ []) → A
+  single [] (_ , ())
+  single (x ∷ _) _ = x
+
+  only : ∀ {A : Set} {xs : List A} {y} (one : ∃ λ x → xs ≡ x ∷ []) → y ∈ xs → single xs one ≡ y
+  only (_ , refl) (here eq) = sym eq
+  only (_ , refl) (there ())
 
   module _ {source : Chart} where
     AccountId = Fin (length (Chart.accounts source))
@@ -103,8 +109,8 @@ record Report (source : Chart) : Set where
 -- the balance if we choose to write closing entries.
 by : ∀ {source} (groups : List (Group source)) →
   {{unique : UniqueAccounts (headings groups)}} → {{complete : EachAccountOnce groups}} → Report source
-by gs {{unique}} {{complete}} = quotient (headings gs) {{unique}} (proj₁ ∘ assignment) (first gs)
-  (λ j → only (proj₂ (assignment (first gs j))) (listed gs j))
+by gs {{unique}} {{complete}} = quotient (headings gs) {{unique}} (λ i → single (lines gs i) (assignment i)) (first gs)
+  (λ j → only (assignment (first gs j)) (listed gs j))
   where assignment = toWitness {a? = partition? gs} complete
 
 infixl 5 _then_

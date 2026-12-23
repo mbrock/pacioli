@@ -3,8 +3,8 @@
 module Pacioli.Redundancy where
 
 open import Algebra.Bundles using (AbelianGroup)
-open import Data.Fin.Base using (Fin)
-open import Data.Fin.Patterns using (0F)
+open import Data.Fin.Base as Fin using (Fin)
+open import Data.Fin.Patterns using (0F; 1F; 2F)
 open import Data.Fin.Properties using (_≟_; all?; any?)
 open import Data.Nat.Base using (ℕ; _+_; zero; suc)
 import Data.Nat.Properties as ℕ
@@ -152,8 +152,14 @@ module Redundancy {n d : ℕ} (width : Fin d → ℕ)
       where
       check : Dec (∃ λ b → Matches b x i × Matches b x j) → Dec (∃ λ b → Fits s b x)
       check (no impossible) = no λ { (b , fits) → impossible (b , fits i l , fits j r) }
-      check (yes (b , u , v)) = Dec.map′ (λ ok → b , ok) only (fits? s b x)
+      check (yes (b , u , v)) = Dec.map′ (λ ok → b , ok) only (all? another?)
         where
+        another? : ∀ k → Dec (keep s k → Matches b x k)
+        another? k with k ≟ i | k ≟ j
+        ... | yes refl | _ = yes λ _ → u
+        ... | _ | yes refl = yes λ _ → v
+        ... | no _ | no _ = keep? s k →? matches? b x k
+
         only : (∃ λ c → Fits s c x) → Fits s b x
         only (c , fits) k good a = G.trans (collect-net (q k) (entries b) (entries c) same a) (fits k good a)
           where
@@ -194,9 +200,16 @@ module Redundancy {n d : ℕ} (width : Fin d → ℕ)
 -- With three sheets, any two suffice for detection. With four this
 -- very same test is necessary and sufficient for correction.
 private
-  other : ∀ s → ∃₂ λ (i j : Fin 3) → i ≢ j × i ≢ s × j ≢ s × (∀ k → k ≢ s → k ≡ i ⊎ k ≡ j)
-  other = toWitness {a? = all? λ s → any? λ i → any? λ j →
-    ¬? (i ≟ j) ×? ¬? (i ≟ s) ×? ¬? (j ≟ s) ×? (all? λ k → ¬? (k ≟ s) →? (k ≟ i ⊎? k ≟ j))} tt
+  -- These two indices become the arguments to every report lookup
+  -- during reconstruction. Select them without searching the chart.
+  other : ∀ {d} s → ∃₂ λ (i j : Fin (3 + d)) → i ≢ j × i ≢ s × j ≢ s
+  other 0F = 1F , 2F , (λ ()) , (λ ()) , (λ ())
+  other 1F = 0F , 2F , (λ ()) , (λ ()) , (λ ())
+  other (Fin.suc (Fin.suc _)) = 0F , 1F , (λ ()) , (λ ()) , (λ ())
+
+  cover-three : ∀ (s i j : Fin 3) → i ≢ j → i ≢ s → j ≢ s → ∀ k → k ≢ s → k ≡ i ⊎ k ≡ j
+  cover-three = toWitness {a? = all? λ s → all? λ i → all? λ j →
+    ¬? (i ≟ j) →? ¬? (i ≟ s) →? ¬? (j ≟ s) →? (all? λ k → ¬? (k ≟ s) →? (k ≟ i ⊎? k ≟ j))} tt
 
   third : ∀ (i j : Fin 3) → i ≢ j → ∃ λ s → ∀ k → k ≢ s → k ≡ i ⊎ k ≡ j
   third = toWitness {a? = all? λ i → all? λ j → ¬? (i ≟ j) →? (any? λ s →
@@ -214,16 +227,16 @@ module Three {n : ℕ} (w : Fin 3 → ℕ) (q : ∀ i → Fin n → Fin (w i)) (
   open Redundancy w q m
 
   basis : AnyTwo → ∀ s → One.Basis s
-  basis ok s = let i , j , ne , a , b , _ = other s in i , j , a , b , ok i j ne
+  basis ok s = let i , j , ne , a , b = other s in i , j , a , b , ok i j ne
 
   -- Every choice of suspect works for every packet, even after a
   -- detected error. No amount of inspection of these figures locates it.
   every-suspect : (∀ i j → i ≢ j → w i + w j ≡ n + 1) → AnyTwo →
     ∀ x s → ∃ λ b → One.Fits s b x
   every-suspect size ok x s =
-    let i , j , ne , _ , _ , cover = other s
+    let i , j , ne , l′ , r′ = other s
         b , l , r = Pair.tight i j (size i j ne) (ok i j ne) (x i) (x j)
-    in b , λ k a → Pair.either i j b x l r k (cover k a)
+    in b , λ k a → Pair.either i j b x l r k (cover-three s i j ne l′ r′ k a)
 
   detects : AnyTwo → One.Detects
   detects ok s b c fits k = let i , j , l , r , tree = basis ok s in
@@ -244,7 +257,7 @@ module Four {n : ℕ} (w : Fin 4 → ℕ) (q : ∀ i → Fin n → Fin (w i)) (m
   open Redundancy w q m
 
   basis : AnyTwo → ∀ s → One.Basis s
-  basis ok s = let i , j , ne , a , _ , b , _ = two s s in i , j , a , b , ok i j ne
+  basis ok s = let i , j , ne , a , b = other s in i , j , a , b , ok i j ne
 
   corrects : AnyTwo → One.Corrects
   corrects ok = Equivalence.from One.correction λ s t b c eq →
