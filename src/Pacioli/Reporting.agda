@@ -4,6 +4,7 @@ module Pacioli.Reporting where
 
 open import Algebra.Bundles using (AbelianGroup; CommutativeMonoid; Group)
 import Algebra.Morphism.Structures as Morphism
+open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.List.Base using ([]; _∷_; map)
 open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise; []; _∷_)
@@ -13,7 +14,7 @@ open import Data.Vec.Functional using (Vector; tail)
 open import Function.Base using (id; _∘_)
 open import Level using (0ℓ)
 open import Relation.Binary.PropositionalEquality as Eq
-  using (_≡_; _≗_; refl; sym; trans; cong; cong₂)
+  using (_≡_; _≢_; _≗_; refl; sym; trans; cong; cong₂)
 
 open import Pacioli.Accounting using (module Columns; module Accounting)
 open import Pacioli.Core using (T-Account; _//_; DB; CB)
@@ -62,6 +63,16 @@ module Reporting (m : ℕ) where
   sum-δ {ℕ.suc k} zero t = trans (cong (t ∙ᵀ_) (sum-replicate-zero k)) (identityʳ t)
   sum-δ (suc i) t = trans (identityˡ _) (sum-δ i t)
 
+  δ-here : ∀ (i : Fin k) t → δ i t i ≡ t
+  δ-here zero t = refl
+  δ-here (suc i) t = δ-here i t
+
+  δ-away : ∀ (i j : Fin k) t → i ≢ j → δ i t j ≡ εᵀ
+  δ-away zero zero t neq = ⊥-elim (neq refl)
+  δ-away zero (suc j) t neq = refl
+  δ-away (suc i) zero t neq = refl
+  δ-away (suc i) (suc j) t neq = δ-away i j t (λ eq → neq (cong suc eq))
+
   δ-ε : ∀ (a : Fin n) j → δ a εᵀ j ≡ εᵀ
   δ-ε a j = at a j (λ put → put εᵀ ≡ εᵀ) refl refl
 
@@ -80,6 +91,10 @@ module Reporting (m : ℕ) where
 
   collect-ε : (q : Fin n → Fin k) → collect q (λ _ → εᵀ) ≗ (λ _ → εᵀ)
   collect-ε {n} q j = trans (sum-cong-≗ λ i → δ-ε (q i) j) (sum-replicate-zero n)
+
+  collect-miss : ∀ (q : Fin n → Fin k) f j → (∀ i → q i ≢ j) → collect q f j ≡ εᵀ
+  collect-miss {n} q f j miss = trans
+    (sum-cong-≗ λ i → δ-away (q i) j (f i) (miss i)) (sum-replicate-zero n)
 
   collect-∙ : (q : Fin n → Fin k) (f g : Vector T n) →
     collect q (λ i → f i ∙ᵀ g i) ≗ (λ j → collect q f j ∙ᵀ collect q g j)

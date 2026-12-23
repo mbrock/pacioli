@@ -21,7 +21,7 @@ open import Function.Base using (id; _∘_)
 open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
 open import Function.Construct.Composition using (_⇔-∘_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; refl; sym; trans; cong; cong₂)
-open import Relation.Nullary.Decidable.Core using (Dec; yes; no; True; toWitness)
+open import Relation.Nullary.Decidable as Dec using (Dec; yes; no; True; toWitness; _×?_)
 open import Relation.Nullary.Negation.Core using (¬_)
 
 open import Pacioli.Accounting using (module Accounting)
@@ -159,6 +159,7 @@ module View {source : Chart} (report : Report source) where
     module Internal = Reconciliation m bucket
     module Sweep = Internal.Using representative covers
     module G = AbelianGroup A.P.abelianGroup
+    open import Algebra.Properties.AbelianGroup A.P.abelianGroup using (∙-cancelˡ)
     open Adjustments source bucket
 
   -- Both operations return additions to the original, detailed journal.
@@ -190,6 +191,43 @@ module View {source : Chart} (report : Report source) where
     where
     after = js ++ closing date memo js
     before = R.entries (close (project js))
+
+  Cleared : Source.Journal → Set
+  Cleared js = Sweep.Cleared (Source.close js)
+
+  cleared : ∀ date memo js → Cleared (js ++ closing date memo js)
+  cleared date memo js i temp = G.trans (closed date memo js i)
+    (G.reflexive (Sweep.off (R.entries (close (project js))) i temp))
+
+  IsClose : Source.Journal → Source.Journal → Set
+  IsClose js cs = Agreement (js ++ cs) js × Cleared (js ++ cs)
+
+  isClose? : ∀ js cs → Dec (IsClose js cs)
+  isClose? js cs = Dec.map (agreement (js ++ cs) js) (Internal.sameReport? after (Source.close js))
+    ×? Sweep.cleared? after
+    where after = Source.close (js ++ cs)
+
+  -- These two requirements fix the net effect of any closing procedure.
+  unique-close : ∀ js cs ds → IsClose js cs → IsClose js ds → Source.SameBalances cs ds
+  unique-close js cs ds (p , c) (q , d) = Equivalence.to (Source.same-balances cs ds) λ i →
+    ∙-cancelˡ (L.entries (Source.close js) i) _ _
+      (G.trans (G.sym (G.reflexive (Source.close-sum js cs i)))
+        (G.trans (same i) (G.reflexive (Source.close-sum js ds i))))
+    where
+    same = Sweep.determines (Source.close (js ++ cs)) (Source.close (js ++ ds))
+      (Equivalence.from (agreement (js ++ cs) (js ++ ds)) (λ a u → trans (p a u) (sym (q a u))))
+      (λ i temp → G.trans (c i temp) (G.sym (d i temp)))
+
+  -- The next sweep ignores the entire cleared past, even at list equality.
+  restart : ∀ date memo before during → Cleared before →
+    closing date memo (before ++ during) ≡ closing date memo during
+  restart date memo before during zeroed = cong (issue date memo)
+    (Sweep.closing-cong (Source.close (before ++ during)) (Source.close during) λ i temp →
+      G.trans (G.reflexive (Source.close-sum before during i))
+        (G.trans (G.∙-congʳ (zeroed i temp)) (G.identityˡ _)))
+
+  reclose : ∀ date memo js → Cleared js → closing date memo js ≡ []
+  reclose date memo js zeroed = cong (issue date memo) (Sweep.nothing-to-close (Source.close js) zeroed)
 
   Outcome : Source.Journal → Source.Journal → Maybe Source.Journal → Set
   Outcome js ks nothing = ¬ Agreement js ks

@@ -148,6 +148,18 @@ module VectorIntegerReading (m : ℕ) where
     Vec.tabulate (λ i → debit (S.fromℤ (v i))) //
     Vec.tabulate (λ i → credit (S.fromℤ (v i)))
 
+  fromℤᵛ-cong : ∀ {v w : IntVector} → (∀ i → v i ≡ w i) → fromℤᵛ v ≡ fromℤᵛ w
+  fromℤᵛ-cong eq = cong₂ _//_
+    (Vecₚ.tabulate-cong λ i → cong (λ z → debit (S.fromℤ z)) (eq i))
+    (Vecₚ.tabulate-cong λ i → cong (λ z → credit (S.fromℤ z)) (eq i))
+
+  fromℤᵛ-zero : fromℤᵛ (λ _ → ℤ.0ℤ) ≡ P.εᵀ
+  fromℤᵛ-zero = cong₂ _//_ zeros zeros
+    where
+    zeros : Vec.tabulate (λ _ → 0) ≡ Vec.replicate m 0
+    zeros = ≡-trans (Vecₚ.tabulate-cong λ i → ≡-sym (Vecₚ.lookup-replicate i 0))
+      (Vecₚ.tabulate∘lookup (Vec.replicate m 0))
+
   toℤᵛ-fromℤᵛ : ∀ v i → toℤᵛ (fromℤᵛ v) i ≡ v i
   toℤᵛ-fromℤᵛ v i = ≡-trans
     (cong₂ (λ x y → S.toℤ (x // y))

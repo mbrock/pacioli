@@ -3,6 +3,7 @@
 module Pacioli.Reconciliation where
 
 open import Algebra.Bundles using (AbelianGroup)
+open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base as Fin using (Fin; zero; suc)
 import Data.Fin.Properties as Fin
 open import Data.List.Base using (List; []; _∷_; map)
@@ -14,11 +15,11 @@ import Data.Vec.Properties as Vec
 open import Data.Vec.Functional using (Vector; tail)
 open import Function.Base using (_∘_; id)
 open import Function.Bundles using (_⇔_; mk⇔)
-open import Relation.Binary.PropositionalEquality.Core as Eq using (_≡_; _≗_)
+open import Relation.Binary.PropositionalEquality.Core as Eq using (_≡_; _≢_; _≗_)
 open import Relation.Nullary.Decidable as Dec using (Dec; yes; no)
 
 open import Pacioli.Accounting using (module Accounting)
-open import Pacioli.Core using (DB; CB; _//_)
+open import Pacioli.Core using (DB; CB; _//_; debit; credit)
 open import Pacioli.Ledger using (module Bookkeeping)
 open import Pacioli.Reporting using (module Reporting)
 open import Pacioli.Transfers using (module Transfers)
@@ -30,10 +31,11 @@ module Reconciliation (m : ℕ) {n k : ℕ} (q : Fin n → Fin k) where
   open Accounting m n using (module P; Amount; Tx; swap; swapRow; δ)
   open Bookkeeping m n using (Ledger; ledger; Entries; entries; Journal; postJournal)
   open Reporting m
-  open VectorIntegerReading m using (T; toℤᵛ; fromℤᵛ; encode-read)
+  open VectorIntegerReading m using (T; toℤᵛ; fromℤᵛ; encode-read;
+    toℤᵛ-cong; toℤᵛ-ε; fromℤᵛ-cong; fromℤᵛ-zero)
   open AbelianGroup P.abelianGroup
   open import Algebra.Consequences.Setoid setoid using (comm∧assoc⇒middleFour)
-  open import Algebra.Properties.AbelianGroup P.abelianGroup using (x≈y⇒x∙y⁻¹≈ε)
+  open import Algebra.Properties.AbelianGroup P.abelianGroup using (x≈y⇒x∙y⁻¹≈ε; ∙-cancelʳ)
     renaming (\\-leftDividesˡ to cancel)
 
   record Transfer : Set where
@@ -76,6 +78,23 @@ module Reconciliation (m : ℕ) {n k : ℕ} (q : Fin n → Fin k) where
     (collect-net q (entries (postJournal b (journal ts))) (entries c) end j)
 
   module Using (s : Fin k → Fin n) (covers : q ∘ s ≗ id) where
+    Temporary : Fin n → Set
+    Temporary i = s (q i) ≢ i
+
+    SameTemporary : Ledger → Ledger → Set
+    SameTemporary b c = ∀ i → Temporary i → entries b i ≈ entries c i
+
+    Cleared : Ledger → Set
+    Cleared b = ∀ i → Temporary i → entries b i ≈ ε
+
+    cleared? : ∀ b → Dec (Cleared b)
+    cleared? b = Fin.all? λ i → Dec.¬? (s (q i) Fin.≟ i) Dec.→? Vec.≡-dec ℕ._≟_ _ _
+
+    -- No line is carried forward on a temporary account.
+    off : ∀ f i → Temporary i → collect s f i ≡ ε
+    off f i temp = collect-miss s f i λ j eq →
+      temp (Eq.trans (Eq.cong s (Eq.trans (Eq.cong q (Eq.sym eq)) (covers j))) eq)
+
     private
       rep = s ∘ q
       reduced = fromℤᵛ ∘ toℤᵛ
@@ -94,6 +113,36 @@ module Reconciliation (m : ℕ) {n k : ℕ} (q : Fin n → Fin k) where
       sweep : ∀ {l} → (Fin l → Fin n) → Vector T l → List Transfer
       sweep {ℕ.zero}  p f = []
       sweep {ℕ.suc l} p f = clear (p zero) (f zero) (sweep (tail p) (tail f))
+
+      skipped : ∀ x a b p ts → (a ≢ b → x ≡ replicate m 0) → emit (move x a b p) ts ≡ ts
+      skipped x a b p ts skip with a Fin.≟ b | Vec.≡-dec ℕ._≟_ x (replicate m 0)
+      ... | yes _ | _     = Eq.refl
+      ... | no _  | yes _ = Eq.refl
+      ... | no ne | no nz = ⊥-elim (nz (skip ne))
+
+      idle : ∀ a t ts → (Temporary a → t ≡ ε) → clear a t ts ≡ ts
+      idle a (d // c) ts skip = Eq.trans
+        (skipped d (rep a) a (covers (q a)) _ (Eq.cong debit ∘ skip))
+        (skipped c a (rep a) (Eq.sym (covers (q a))) ts (λ ne → Eq.cong credit (skip (ne ∘ Eq.sym))))
+
+      clear-cong : ∀ a t u ts → (Temporary a → t ≡ u) → clear a t ts ≡ clear a u ts
+      clear-cong a t u ts eq = decide (rep a Fin.≟ a)
+        where
+        decide : Dec (rep a ≡ a) → clear a t ts ≡ clear a u ts
+        decide (yes fixed) = Eq.trans (idle a t ts (λ ne → ⊥-elim (ne fixed)))
+          (Eq.sym (idle a u ts (λ ne → ⊥-elim (ne fixed))))
+        decide (no temp) = Eq.cong (λ v → clear a v ts) (eq temp)
+
+      sweep-cong : ∀ {l} (p : Fin l → Fin n) f g → (∀ i → Temporary (p i) → f i ≡ g i) →
+        sweep p f ≡ sweep p g
+      sweep-cong {ℕ.zero} p f g eq = Eq.refl
+      sweep-cong {ℕ.suc l} p f g eq = Eq.trans
+        (clear-cong (p zero) (f zero) (g zero) _ (eq zero))
+        (Eq.cong (clear (p zero) (g zero)) (sweep-cong (tail p) (tail f) (tail g) (λ i → eq (suc i))))
+
+      sweep-empty : ∀ {l} (p : Fin l → Fin n) → sweep p (λ _ → ε) ≡ []
+      sweep-empty {ℕ.zero} p = Eq.refl
+      sweep-empty {ℕ.suc l} p = Eq.trans (idle (p zero) ε _ (λ _ → Eq.refl)) (sweep-empty (tail p))
 
       effect : List Transfer → Entries
       effect []       i = ε
@@ -154,10 +203,36 @@ module Reconciliation (m : ℕ) {n k : ℕ} (q : Fin n → Fin k) where
     closing : Ledger → List Transfer
     closing b = route (entries b)
 
+    -- Neither turnover nor the balances on the carriers affect the list.
+    closing-cong : ∀ b c → SameTemporary b c → closing b ≡ closing c
+    closing-cong b c same = sweep-cong id (reduced ∘ entries b) (reduced ∘ entries c)
+      (λ i temp → fromℤᵛ-cong (toℤᵛ-cong _ _ (same i temp)))
+
+    nothing-to-close : ∀ b → Cleared b → closing b ≡ []
+    nothing-to-close b zeroed = Eq.trans (sweep-cong id (reduced ∘ entries b) (λ _ → ε)
+      (λ i temp → Eq.trans (fromℤᵛ-cong (λ u → Eq.trans (toℤᵛ-cong _ _ (zeroed i temp) u)
+        (toℤᵛ-ε u))) fromℤᵛ-zero)) (sweep-empty id)
+
+    adjustment : Ledger → Entries
+    adjustment b = effect (closing b)
+
+    adjustment-cong : ∀ b c → SameTemporary b c → adjustment b ≗ adjustment c
+    adjustment-cong b c same i = Eq.cong (λ ts → effect ts i) (closing-cong b c same)
+
+    offset : ∀ b i → entries b i ∙ adjustment b i ≈ collect s (collect q (entries b)) i
+    offset b i = trans (∙-congˡ (route-effect (entries b) i)) (cancel _ _)
+
     closed : ∀ b i → entries (postJournal b (journal (closing b))) i ≈
       collect s (collect q (entries b)) i
-    closed b i = trans (posted b (closing b) i)
-      (trans (∙-congˡ (route-effect (entries b) i)) (cancel _ _))
+    closed b i = trans (posted b (closing b) i) (offset b i)
+
+    -- Cancel the same journal from the same closing position.
+    determines : ∀ b c → SameReport b c → SameTemporary b c → ∀ i → entries b i ≈ entries c i
+    determines b c same temp i = ∙-cancelʳ (adjustment b i) _ _
+      (trans (offset b i) (trans positions (trans (sym (offset c i)) (∙-congˡ (sym adjustments)))))
+      where
+      positions = collect-net s (collect q (entries b)) (collect q (entries c)) same i
+      adjustments = reflexive (adjustment-cong b c temp i)
 
     -- Clear just the difference. Equal balances require no entries.
     plan : Ledger → Ledger → List Transfer

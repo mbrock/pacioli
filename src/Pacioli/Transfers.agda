@@ -2,7 +2,6 @@
 
 module Pacioli.Transfers where
 
-open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Fin.Properties using (_≟_)
 open import Data.Nat.Base using (ℕ)
@@ -11,53 +10,38 @@ open import Data.Vec.Base using (Vec; replicate; []; _∷_)
 open import Function.Base using (id)
 open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
 open import Function.Construct.Composition using (_⇔-∘_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; sym; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans)
 open import Relation.Nullary.Decidable.Core using (yes; no; decidable-stable)
 open import Relation.Nullary.Negation.Core using (¬_)
 open import Pacioli.Accounting using (module Accounting)
-open import Pacioli.Core using (T-Account; _//_; DB; CB)
+open import Pacioli.Core using (_//_; DB; CB)
 open import Pacioli.Distinctions
+open import Pacioli.Reporting using (module Reporting)
 
 module Transfers where
   module _ {m n : ℕ} where
-    open Accounting m n using (module P; swapRow; δ)
+    open Accounting m n using (module P; swapRow)
+    open Reporting m using (δ-ε; δ-here; δ-away)
 
     -- The total is always zero. Does any individual bucket move, net?
     Visible : Vec ℕ m → Fin n → Fin n → Set
     Visible x i j = ∃ λ k → ¬ (swapRow x i j k P.≈ᵀ P.εᵀ)
 
-    private
-      here : ∀ {k} (i : Fin k) (t : T-Account (Vec ℕ m)) → δ i t i ≡ t
-      here zero t = refl
-      here (suc i) t = here i t
-
-      away : ∀ {k} (i j : Fin k) t → i ≢ j → δ i t j ≡ P.εᵀ
-      away zero zero t neq = ⊥-elim (neq refl)
-      away zero (suc j) t neq = refl
-      away (suc i) zero t neq = refl
-      away (suc i) (suc j) t neq = away i j t (λ eq → neq (cong suc eq))
-
-      empty : ∀ (i k : Fin n) → δ i P.εᵀ k ≡ P.εᵀ
-      empty i k with i ≟ k
-      ... | yes refl = here i P.εᵀ
-      ... | no diff = away i k P.εᵀ diff
-
     zero-row : ∀ i j k → swapRow (replicate m 0) i j k P.≈ᵀ P.εᵀ
-    zero-row i j k rewrite empty i k | empty j k = P.∙ᵀ-identityʳ P.εᵀ
+    zero-row i j k rewrite δ-ε i k | δ-ε j k = P.∙ᵀ-identityʳ P.εᵀ
 
     internal : ∀ x i k → swapRow x i i k P.≈ᵀ P.εᵀ
     internal x i k with i ≟ k
-    ... | yes refl rewrite here i (P.embed DB x) | here i (P.embed CB x) =
+    ... | yes refl rewrite δ-here i (P.embed DB x) | δ-here i (P.embed CB x) =
       P.∙ᵀ-inverseʳ (P.embed DB x)
-    ... | no diff rewrite away i k (P.embed DB x) diff | away i k (P.embed CB x) diff =
+    ... | no diff rewrite δ-away i k (P.embed DB x) diff | δ-away i k (P.embed CB x) diff =
       P.∙ᵀ-identityʳ P.εᵀ
 
-    private
-      -- At distinct endpoints the debit bucket alone detects the amount.
-      external : ∀ x i j → i ≢ j → swapRow x i j i P.≈ᵀ P.εᵀ → x ≡ replicate m 0
-      external x i j diff rewrite here i (P.embed DB x) | away j i (P.embed CB x) (λ e → diff (sym e)) =
-        let d = P.embed DB x in λ eq → P.∙-cancelʳ (replicate m 0) x _
-          (P.≈ᵀ-trans {d} {d P.∙ᵀ P.εᵀ} {P.εᵀ} (sym (P.∙ᵀ-identityʳ d)) eq)
+    -- At distinct endpoints the debit bucket alone detects the amount.
+    external : ∀ x i j → i ≢ j → swapRow x i j i P.≈ᵀ P.εᵀ → x ≡ replicate m 0
+    external x i j diff rewrite δ-here i (P.embed DB x) | δ-away j i (P.embed CB x) (λ e → diff (sym e)) =
+      let d = P.embed DB x in λ eq → P.∙-cancelʳ (replicate m 0) x _
+        (P.≈ᵀ-trans {d} {d P.∙ᵀ P.εᵀ} {P.εᵀ} (sym (P.∙ᵀ-identityʳ d)) eq)
 
     transfer : ∀ x i j → Visible x i j ⇔ (x ≢ replicate m 0 × i ≢ j)
     transfer x i j = mk⇔
