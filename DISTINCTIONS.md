@@ -592,7 +592,9 @@ Sometimes we find a distinction we once knew and erased. Sometimes
 we never had the evidence. In [the failed handoff](CUSTODY.md#a-failed-handoff-leaves-two-witnesses)
 the reader can still offer `abcd` and the writer can already exhibit
 `ab`. No refinement of the reader's count alone can stand in for what
-the other party saw. A better account may require another witness.
+the other party saw. [The write that sent nothing](RETRY.md#the-cursor-records-what-we-can-certify)
+gives the sender a perfect memory and derives exactly which deliveries
+it can certify. A better account may require another witness.
 
 There is a limit even to a perfect solution to our table problem.
 We supplied the columns. A living tradition can change its mind about

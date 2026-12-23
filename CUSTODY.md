@@ -390,8 +390,11 @@ Will anyone ever get that `b`? Even if the parties agree on every
 handoff, they can agree on zero bytes forever. [The books can balance
 forever](TIME.md) asks what extra promise turns custody into settlement.
 
-The failed handoff remains open. What evidence would let the parties
-safely resume when copying succeeds but acknowledgement fails?
+[The write that sent nothing](RETRY.md) finishes the failed handoff
+using the fixed writer's own records. Put the two parties' books
+together and we find a second queue: the bytes already delivered
+for which the sender needs a receipt. How much can the sender work
+out alone?
 
 ## Reading the implementation
 

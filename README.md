@@ -22,6 +22,8 @@ system alongside a type system, from FIFO lots to borrowed pages.
 I/O and asks when two parties can agree that a transfer took place.
 [The books can balance forever](TIME.md) asks how a buffer can stay full
 and still pay every debt, and what a writer needs to finish a short write.
+[The write that sent nothing](RETRY.md) follows a lost reply. The customer
+has all four bytes. Why do we need another call to free the last two slots?
 [Inventory is a homotopy](HOMOTOPY.md) starts with two days at a warehouse.
 Either day's business could leave the stock unchanged. Together they
 can't. How much order can we forget if we want to keep the books tomorrow?

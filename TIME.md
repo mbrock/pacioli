@@ -515,7 +515,10 @@ sent and nothing remains.
 Nanofil handles memory ownership and an error branch that we have left
 out. Our theorem assumes exact acknowledgements on successful calls. It
 cannot tell us how much a remote party took on a [failed handoff](CUSTODY.md#a-failed-handoff-leaves-two-witnesses),
-or force an operating system to make progress.
+or force an operating system to make progress. [The write that sent
+nothing](RETRY.md#one-execution-runs-on-two-clocks) uses this loop as a
+reference for a sink that remembers its position. With lost replies the
+two parties can be reading the same history at different times.
 
 Return to the photographs. To prove the first `a` will get through, we
 can afford to forget every letter in the shift reports. To **resume**
