@@ -93,15 +93,45 @@ regenerated = from-income "2026-12-31" "Close to retained earnings" trial summar
 doubled : does (audit? summary (compound ++ project opening)) ≡ false
 doubled = refl
 
--- Even with a hand-written close, the next journal is exactly the one we
--- would generate from January in isolation.
+-- Keep one balance sheet entry and the hand-written close. We can still
+-- read all five balances as they stood just before the close.
+december : Sheet.Journal
+december = do
+  Sheet.transaction "2026-12-31" "Balance sheet" do
+    Sheet.dr "bank"   207 "EUR"
+    Sheet.cr "loan"    40 "EUR"
+    Sheet.cr "equity" 167 "EUR"
+    end
+  end
+
+position-matches : Sheet.SameBalances december (Sheet.project trial)
+position-matches (named 0F) (named 0F) = refl
+position-matches (named 1F) (named 0F) = refl
+position-matches (named 2F) (named 0F) = refl
+
+before-close = Sheet.reopened trial december compound position-matches accepted
+
+-- January's balance sheet remembers December. Its close starts afresh.
 month : Journal
 month = project january
 
-fresh-start = Sheet.restart "2027-01-31" "January" (trial ++ compound) month (proj₂ accepted)
+january-close : Journal → Journal
+january-close = Sheet.closing "2027-01-31" "January"
 
-loss : fromClose (Sheet.closing "2027-01-31" "January" month) "profit" "EUR" ≡ - (+ 5)
+fresh-start = proj₂ (Equivalence.to (boundary "2027-01-31" "January" trial compound month) accepted)
+
+loss : fromClose (january-close month) "profit" "EUR" ≡ - (+ 5)
 loss = refl
+
+-- The bad December entry survives even a second check of profit alone.
+after-error : Journal
+after-error = january-close ((trial ++ profit-only) ++ month)
+
+same-loss : fromClose after-error "profit" "EUR" ≡ - (+ 5)
+same-loss = refl
+
+stale-revenue : fromClose after-error "revenue" "EUR" ≡ + 13
+stale-revenue = refl
 
 -- A mathematical experiment on a copy of the books. Preserve income
 -- instead of position, clearing the bank and loan into retained earnings.

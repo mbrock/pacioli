@@ -7,7 +7,8 @@ open import Data.Fin.Properties using (all?)
 open import Data.Integer.Base using (ℤ; _+_; -_)
 open import Data.Integer.Properties using (_≟_; +-0-abelianGroup; +-identityʳ; +-inverseˡ)
 open import Data.List.Base using (length)
-open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; map)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+open import Data.Product.Function.NonDependent.Propositional using (_×-⇔_)
 open import Data.String.Base using (String)
 open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
 open import Function.Construct.Composition using (_⇔-∘_)
@@ -63,10 +64,8 @@ module Paired {source : Chart} (position income : Report source) {{ok : Companio
   -- statement. We need not know the old position to check that it didn't move.
   audit : ∀ js summary → Income.SameBalances summary (Income.project js) →
     ∀ cs → Position.IsClose js cs ⇔ Fits summary cs
-  audit js summary matches cs = mk⇔ (map (to preserves) (to reverses)) (map (from preserves) (from reverses))
+  audit js summary matches cs = preserves ×-⇔ reverses
     where
-    open Equivalence using (to; from)
-
     preserves : Position.Agreement (js ++ cs) js ⇔ Position.Agreement cs []
     preserves = mk⇔
       (λ same a u → trans (identityʳ-unique _ _ (trans (sym (Position.projected-sum js cs a u)) (same a u)))
@@ -97,6 +96,15 @@ module Paired {source : Chart} (position income : Report source) {{ok : Companio
     read = λ es → proj₂ (Equivalence.to
       (audit es (Income.project es) (λ _ _ → refl) (Position.closing date memo es))
       (Position.unchanged date memo es , Position.cleared date memo es))
+
+  -- Test the boundary after any one later period. Position should read
+  -- the whole history without the close; the next close, just that period.
+  boundary : ∀ date memo js cs later → Position.IsClose js cs ⇔
+    (Position.Agreement ((js ++ cs) ++ later) (js ++ later) ×
+     (Position.closing date memo ((js ++ cs) ++ later) ≡ Position.closing date memo later))
+  boundary date memo js cs later = Position.agreement-after (js ++ cs) js later ×-⇔
+    (receipt date memo ((js ++ cs) ++ later) later ⇔-∘
+      (Income.agreement-after (js ++ cs) [] later ⇔-∘ reset (js ++ cs)))
 
   -- Generate the actual entries from just a balanced summary. Any books
   -- with these income balances will do, so use the chosen representatives.

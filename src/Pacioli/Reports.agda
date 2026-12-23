@@ -6,7 +6,8 @@ open import Algebra.Bundles using (AbelianGroup)
 open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Fin.Properties using (_≟_; all?)
-open import Data.Integer.Base using (_+_)
+open import Data.Integer.Base using (ℤ; _+_; _-_)
+open import Data.Integer.Properties using (+-0-abelianGroup)
 open import Data.List.Base using (List; length; map; filter)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
@@ -178,6 +179,7 @@ module View {source : Chart} (report : Report source) where
     module Sweep = Internal.Using representative covers
     module G = AbelianGroup L.R.P.abelianGroup
     open import Algebra.Properties.AbelianGroup L.R.P.abelianGroup using (∙-cancelˡ)
+    open import Algebra.Properties.AbelianGroup +-0-abelianGroup using (x≈z//y) renaming (∙-cancelʳ to +-cancelʳ)
     open Adjustments source bucket
 
   module Projection = Along bucket
@@ -213,6 +215,14 @@ module View {source : Chart} (report : Report source) where
     where
     left  = λ j → G.reflexive (project-close js j)
     right = λ j → G.reflexive (project-close ks j)
+
+  -- A common continuation can neither create nor hide a discrepancy.
+  agreement-after : ∀ js ks later → Agreement js ks ⇔ Agreement (js ++ later) (ks ++ later)
+  agreement-after js ks later = mk⇔
+    (λ same a u → trans (projected-sum js later a u)
+      (trans (cong (_+ balance (project later) a u) (same a u)) (sym (projected-sum ks later a u))))
+    (λ same a u → +-cancelʳ (balance (project later) a u) _ _
+      (trans (sym (projected-sum js later a u)) (trans (same a u) (projected-sum ks later a u))))
 
   unchanged : ∀ date memo js → Agreement (js ++ closing date memo js) js
   unchanged date memo js = Equivalence.to (same-balances (project after) (project js)) λ j →
@@ -252,6 +262,24 @@ module View {source : Chart} (report : Report source) where
       (G.trans (G.sym (G.reflexive (Source.close-sum js cs i)))
         (G.trans (same i) (G.reflexive (Source.close-sum js ds i))))
     where same = λ i → G.trans (normal-form js cs c i) (G.sym (normal-form js ds d i))
+
+  -- Given only the reported balances and the closing entries, read the
+  -- old balances on the source chart. The snapshot can be a single entry.
+  reopen : Journal → Source.Journal → Source.AccountName → Source.Commodity → ℤ
+  reopen snapshot cs a u = Source.balance (lift snapshot) a u - Source.balance cs a u
+
+  reopened : ∀ js snapshot cs → SameBalances snapshot (project js) → IsClose js cs →
+    ∀ a u → reopen snapshot cs a u ≡ Source.balance js a u
+  reopened js snapshot cs matches valid a u = sym (x≈z//y _ _ _
+    (trans (sym (Source.balance-sum js cs a u)) (after a u)))
+    where
+    same = Equivalence.from (same-balances snapshot (project js)) matches
+    after : Source.SameBalances (js ++ cs) (lift snapshot)
+    after = Equivalence.to (Source.same-balances (js ++ cs) (lift snapshot)) λ i →
+      G.trans (normal-form js cs valid i) (G.trans
+        (collect-net representative (collect bucket (L.entries (Source.close js))) (R.entries (close snapshot))
+          (λ j → G.trans (G.reflexive (project-close js j)) (G.sym (same j))) i)
+        (G.reflexive (lift-close snapshot i)))
 
   -- The next sweep ignores the entire cleared past, even at list equality.
   restart : ∀ date memo before during → Cleared before →
