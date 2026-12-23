@@ -8,10 +8,16 @@ open import Data.Fin.Patterns using (0F; 1F; 2F; 3F; 4F)
 open import Data.Integer.Base using (ℤ; _+_; _-_)
 open import Data.Integer.Properties using (+-assoc; +-comm; +-0-abelianGroup)
 open import Data.Nat.Base using (ℕ)
+open import Data.Product.Base using (proj₁; proj₂; _,_)
+open import Data.Unit.Base using (tt)
+import Data.Vec.Base as Vec
 open import Data.Vec.Functional using ([]; _∷_)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; sym; trans; cong; cong₂; subst)
+open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Nullary.Decidable.Core using (toWitness)
 
 open import Pacioli.Accounting using (module Columns)
+open import Pacioli.Companion using (module Companion)
 open import Pacioli.Core using (Orientation; DB; CB; _//_; debit; credit)
 open import Pacioli.Ledger using (module Bookkeeping)
 open import Pacioli.Reporting using (module Reporting)
@@ -35,6 +41,33 @@ module Financial where
   --          A    L    K    R    X
   toSheet  = 0F ∷ 1F ∷ 2F ∷ 2F ∷ 2F ∷ []    -- A, L, equity
   toIncome = 0F ∷ 0F ∷ 0F ∷ 1F ∷ 2F ∷ []    -- profit, R, X
+
+  module Closing where
+    carry : Fin 3 → Role
+    carry = Roles.asset ∷ Roles.liability ∷ Roles.capital ∷ []
+
+    covers : ∀ i → toSheet (carry i) ≡ i
+    covers 0F = refl
+    covers 1F = refl
+    covers 2F = refl
+
+    module Income = Companion toSheet carry covers toIncome
+
+    shape : Income.Shape
+    shape = toWitness {a? = Income.shape?} tt
+
+    -- Even testing the two laws in just one commodity forces the partition,
+    -- whatever the number, names and order of the candidate's lines.
+    module Candidate {l : ℕ} (r : Role → Fin l) where
+      private module Test = Companion toSheet carry covers r
+      open Test.Balances 1 public using (Erased; Together)
+
+      unique : Erased → Together → ∀ i j → toIncome i ≡ toIncome j ⇔ r i ≡ r j
+      unique erased joint i j = mk⇔ (Income.finest shape r (proj₁ other) i j)
+        (Test.finest other toIncome (proj₁ shape) i j)
+        where
+        module One = Test.Balances.Probe 1 (1 Vec.∷ Vec.[]) (λ ())
+        other = Equivalence.from One.characterisation (erased , joint)
 
   record BalanceSheet : Set where
     constructor position
@@ -154,12 +187,9 @@ module Financial where
     income-join s i 2F = G.reflexive (income-lines (Five.entries (join s i)) 2F)
 
     join-reports : ∀ b j → Five.entries (join (sheet b) (incomeStatement b)) j ≈ Five.entries b j
-    join-reports b 0F = G.reflexive (sheet-lines (Five.entries b) 0F)
-    join-reports b 1F = G.reflexive (sheet-lines (Five.entries b) 1F)
-    join-reports b 2F = G.trans (G.∙-congʳ (equity-source b))
-      (G.trans (G.assoc _ _ _) (G.trans (G.∙-congˡ (G.inverseˡ _)) (G.identityʳ _)))
-    join-reports b 3F = G.reflexive (income-lines (Five.entries b) 1F)
-    join-reports b 4F = G.reflexive (income-lines (Five.entries b) 2F)
+    join-reports b = Closing.Income.Balances.together m (proj₂ Closing.shape)
+      (join s i) b (sheet-join s i) (income-join s i)
+      where s = sheet b; i = incomeStatement b
 
     -- All six figures come from actual accounts. In particular the profit
     -- line reads A, L and K together, without looking at R or X.

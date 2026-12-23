@@ -6,6 +6,7 @@ open import Algebra.Bundles using (AbelianGroup; CommutativeMonoid; Group)
 import Algebra.Morphism.Structures as Morphism
 open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base using (Fin; zero; suc)
+open import Data.Fin.Properties using (_≟_)
 open import Data.List.Base using ([]; _∷_; map)
 open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise; []; _∷_)
 open import Data.Nat.Base as ℕ using (ℕ)
@@ -15,6 +16,7 @@ open import Function.Base using (id; _∘_)
 open import Level using (0ℓ)
 open import Relation.Binary.PropositionalEquality as Eq
   using (_≡_; _≢_; _≗_; refl; sym; trans; cong; cong₂)
+open import Relation.Nullary.Decidable.Core using (yes; no)
 
 open import Pacioli.Accounting using (module Columns; module Accounting)
 open import Pacioli.Core using (T-Account; _//_; DB; CB)
@@ -95,6 +97,31 @@ module Reporting (m : ℕ) where
   collect-miss : ∀ (q : Fin n → Fin k) f j → (∀ i → q i ≢ j) → collect q f j ≡ εᵀ
   collect-miss {n} q f j miss = trans
     (sum-cong-≗ λ i → δ-away (q i) j (f i) (miss i)) (sum-replicate-zero n)
+
+  collect-singleton : ∀ (q : Fin n → Fin k) f i → (∀ a → q i ≡ q a → i ≡ a) →
+    collect q f (q i) ≡ f i
+  collect-singleton q f i only = trans (sum-cong-≗ step) (sum-δ i (f i))
+    where
+    step : ∀ a → δ (q a) (f a) (q i) ≡ δ i (f i) a
+    step a with i ≟ a
+    ... | yes refl = trans (δ-here (q i) (f i)) (sym (δ-here i (f i)))
+    ... | no ne = trans (δ-away (q a) (q i) (f a) (λ eq → ne (only a (sym eq))))
+      (sym (δ-away i a (f i) ne))
+
+  collect-const : ∀ (c : Fin k) (f : Vector T n) →
+    collect (λ _ → c) f ≗ δ c (Accounting.total m n f)
+  collect-const {n = n} c f j = at c j (λ put → sum (put ∘ f) ≡ put (Accounting.total m n f))
+    refl (sum-replicate-zero n)
+
+  -- A one-line report of a balanced book has zero net balance, even if
+  -- there are unused lines in the target or no accounts at all.
+  pooled : ∀ (q : Fin n → Fin k) → (∀ i a → q i ≡ q a) →
+    ∀ f → Accounting.Balanced m n f → ∀ j → collect q f j ≈ᵀ εᵀ
+  pooled {ℕ.zero} q same f ok j = P.≈ᵀ-refl
+  pooled {ℕ.suc n} q same f ok j = G.trans
+    (G.reflexive (trans (collect-map (λ i → same i zero) f j) (collect-const (q zero) f j)))
+    (at (q zero) j (λ put → put (Accounting.total m (ℕ.suc n) f) ≈ᵀ εᵀ) ok G.refl)
+    where module G = AbelianGroup P.abelianGroup
 
   collect-∙ : (q : Fin n → Fin k) (f g : Vector T n) →
     collect q (λ i → f i ∙ᵀ g i) ≗ (λ j → collect q f j ∙ᵀ collect q g j)
