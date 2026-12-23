@@ -25,6 +25,7 @@ open import Pacioli.Forest public
 open import Pacioli.Incidence public
 open import Pacioli.Geometry public
 open import Pacioli.Turnover public
+open import Pacioli.Redundancy public
 open import Pacioli.Solvency public
 open import Pacioli.RingBuffer public
 open import Pacioli.Permission public
