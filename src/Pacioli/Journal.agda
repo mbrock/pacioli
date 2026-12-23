@@ -17,19 +17,20 @@ open import Data.List.Base as List using (List; length; map; lookup)
 open import Data.Maybe.Base using (Maybe; just; nothing; is-just)
 open import Data.Nat.Base using (ℕ; _≡ᵇ_)
 import Data.Nat.Show as Nat
-open import Data.Product.Base using (_,_)
+open import Data.Product.Base using (_,_; proj₁)
 open import Data.String.Base as Str using (String; padLeft; padRight)
 import Data.String.Literals as Literals
 open import Data.Unit.Base public using (tt)
 import Data.Vec.Base as Vec
 open import Function.Bundles using (_⇔_; mk⇔)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; sym; trans; cong)
 open import Relation.Nullary.Decidable.Core using (True; toWitness)
 
 open import Pacioli.Core public using (Orientation; DB; CB; T-Account; _//_)
 open import Pacioli.Core using (debit; credit)
 open import Pacioli.Accounting using (module Accounting)
 open import Pacioli.Ledger using (module Bookkeeping)
+open import Pacioli.Reporting using (module Reporting)
 open import Pacioli.Solvency using (module Liquidity)
 open import Pacioli.Vectors using (module NonNegativeVectors)
 
@@ -141,6 +142,21 @@ module Books (book : Chart) where
       B.postJournal (B.postJournal b (map asTx js)) (map asTx ks)
     go b [] ks = refl
     go b (e ∷ es) ks = go (B.postJournal b (asTx e ∷ [])) es ks
+
+  -- Post a period from zero to measure its movements. Adding them to the
+  -- opening book recovers the closing book, down to both gross columns.
+  close-sum : ∀ js ks i → B.entries (close (js ++ ks)) i ≡
+    B.entries (close js) i A.P.∙ᵀ B.entries (close ks) i
+  close-sum js ks i rewrite close-++ js ks =
+    go (close js) (close []) (sym (Gross.identityʳ x)) (map asTx ks)
+    where
+    module Gross = Reporting.Gross m
+    x = B.entries (close js) i
+    go : ∀ b c → B.entries b i ≡ x A.P.∙ᵀ B.entries c i → ∀ ts →
+      B.entries (B.postJournal b ts) i ≡ x A.P.∙ᵀ B.entries (B.postJournal c ts) i
+    go b c eq [] = eq
+    go b c eq (t ∷ ts) = go (B.postJournal b (t ∷ [])) (B.postJournal c (t ∷ []))
+      (trans (cong (A.P._∙ᵀ proj₁ t i) eq) (Gross.assoc x (B.entries c i) (proj₁ t i))) ts
 
   private
     normal : Fin n → Orientation

@@ -22,13 +22,17 @@ company = chart
 
 open Books company public
 
-year : Journal
-year = do
+opening : Journal
+opening = do
   transaction "2026-01-01" "Opening balances" do
     dr "bank"      100 "EUR"
     cr "retained"   60 "EUR"
     cr "loan"       40 "EUR"
     end
+  end
+
+operations : Journal
+operations = do
   transaction "2026-01-12" "Consulting, net of fees" do
     dr "bank"        97 "EUR"
     dr "fees"         3 "EUR"
@@ -47,6 +51,9 @@ year = do
     cr "bank"     10 "EUR"
     end
   end
+
+year : Journal
+year = opening ++ operations
 
 -- First group revenues and expenses separately. Returns reduce revenue.
 operating : Report company

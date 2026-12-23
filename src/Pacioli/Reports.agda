@@ -40,6 +40,9 @@ record Group (source : Chart) : Set where
     normal : Orientation
     members : NE.List⁺ (Books.AccountName source)
 
+headings : ∀ {source} → List (Group source) → List Account
+headings = map λ g → account (Group.title g) (Group.normal g)
+
 private
   singleton? : ∀ {A : Set} (xs : List A) → Dec (∃ λ x → xs ≡ x ∷ [])
   singleton? [] = no λ { (_ , ()) }
@@ -52,9 +55,6 @@ private
 
   module _ {source : Chart} where
     AccountId = Fin (length (Chart.accounts source))
-
-    headings : List (Group source) → List Account
-    headings = map λ g → account (Group.title g) (Group.normal g)
 
     Line : List (Group source) → Set
     Line gs = Fin (length (headings gs))
