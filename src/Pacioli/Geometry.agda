@@ -63,8 +63,13 @@ module Geometry {n k l : ℕ} (q : Fin n → Fin k) (r : Fin n → Fin l) where
   Connected : Set
   Connected = ∀ a b → Plan.label a ≡ Plan.label b
 
+  -- Compare component names once, rather than scanning the whole
+  -- chart again for each pair of vertices. Every name has a base.
   connected? : Dec Connected
-  connected? = all? λ a → all? λ b → Plan.label a ≟ Plan.label b
+  connected? = Dec.map′ (λ one a b → one (Plan.label a) (Plan.label b))
+    (λ same i j → Eq.trans (Eq.sym (Plan.section i))
+      (Eq.trans (same (Plan.base i) (Plan.base j)) (Plan.section j)))
+    (all? λ (i : Fin components) → all? λ j → i ≟ j)
 
   module Balances (m : ℕ) where
     open Incidence m
@@ -255,6 +260,9 @@ module Geometry {n k l : ℕ} (q : Fin n → Fin k) (r : Fin n → Fin l) where
     Reads p i = ∀ b c → Q.SameReport b c → R.SameReport b c → Agree p (entries b) (entries c) →
       entries b i ≈ entries c i
 
+    bridge : ∀ p i → ¬ Graph.Detour p i → Reads p i
+    bridge p i cut b c u v agree = B.fixed p i cut (entries b) (entries c) agree (same b c u v)
+
     Determines : Mask n → Set
     Determines p = ∀ i → Reads p i
 
@@ -286,8 +294,7 @@ module Geometry {n k l : ℕ} (q : Fin n → Fin k) (r : Fin n → Fin l) where
         where module H = Hidden p i free w (A.P.embed DB a)
 
       local : ∀ p i → p i ≡ false → Reads p i ⇔ (¬ Graph.Detour p i)
-      local p i free = mk⇔ (λ read w → ambiguity p i free w read)
-        (λ bridge b c u v agree → B.fixed p i bridge (entries b) (entries c) agree (same b c u v))
+      local p i free = mk⇔ (λ read w → ambiguity p i free w read) (bridge p i)
 
       recovery : ∀ p → Determines p ⇔ Graph.Acyclic p
       recovery p = mk⇔ (λ all i free w → ambiguity p i free w (all i)) (sufficient p)
