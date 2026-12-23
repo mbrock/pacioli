@@ -623,3 +623,9 @@ the beginning. Nor can a closing balance certify that a rule held at
 every earlier instant. What the graph can do is take a proposed set of
 accounts, name a question those accounts leave open, and **write the
 entries that make the omission matter**.
+
+There is a price for turning two reports into independent coordinates.
+Send December's balance sheet with November's income statement. The
+figures alone can never betray the mix-up. [Which statement is wrong?](REDUNDANCY.md)
+asks how much to record twice if we want to catch a mistake, and how
+much more if we want to put it right.

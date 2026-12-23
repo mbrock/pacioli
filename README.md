@@ -18,6 +18,9 @@ bookkeeper trying to close €13 of revenue in a month with no sales?
 [The geometry of missing information](GEOMETRY.md) compares two pairs
 of reports. Both turn five accounts into two sets of three. Why can we
 recover the company's books but lose track of who borrowed which page?
+[Which statement is wrong?](REDUNDANCY.md) puts a third sheet in the
+envelope. Every pair of sheets fits a perfectly good set of books. How
+can we be certain that one of the three is wrong?
 
 [What are we allowed to forget?](ACCOUNTS.md) makes the case for an account
 system alongside a type system, from FIFO lots to borrowed pages.
@@ -185,6 +188,25 @@ changes `Ada:A` without moving either report's net balances. For the
 company, keeping consulting, sales and fees alongside the two statements
 lets us recover all eight original balances. [The chapter](GEOMETRY.md)
 shows why no smaller selection works.
+
+## Find and repair a wrong statement
+
+[Books.Controls](src/Books/Controls.agda) starts with a draft income
+statement that balances but overstates profit by €10. Run
+`agda -I src/Books/Controls.agda` and try:
+
+```agda
+does (Alarm.consistent? three)
+which
+Income.daybook adjustment
+Income.balances (draft ++ adjustment) "EUR"
+```
+
+With one extra report we can detect the discrepancy. With two,
+[Pacioli.Recovery](src/Pacioli/Recovery.agda) can identify the altered
+sheet and write two entries that bring profit back to €107. The repair
+assumes at most one sheet has wrong net balances. [The chapter](REDUNDANCY.md)
+shows how two mistakes can make the correct balance sheet look wrong.
 
 ## Read the same trades three ways
 

@@ -255,6 +255,10 @@ The left asks what we have, net of what we owe. The right asks what happened.
 Agreement is evidence to the extent that we established the two sides
 independently. A fabricated sale can pass a trial balance.
 
+[Which statement is wrong?](REDUNDANCY.md) asks how to keep that check
+when the reports themselves can go astray. Two ways of keeping the same
+information on correct books can catch quite different mistakes.
+
 [The balance sheet comes before the close](REPORTS.md) works this out on
 a set of books. Grouping retained earnings, revenue and expenses lets us
 read the equity figure today. To carry it into next year we can also write
