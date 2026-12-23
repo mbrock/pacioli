@@ -403,3 +403,9 @@ Keeping the unsigned columns, generating dated entries and comparing
 their turnover are the extra work we do in Pacioli. They let us distinguish
 two acts that give the same balance sheet: **reading the year that just
 ended and preparing the accounts in which to write the next one.**
+
+What would we see if we grouped the bank, the loan and retained earnings
+together instead? The three lines left on the page would be **profit,
+revenue and expenses**. [Between two balance sheets](STATEMENTS.md) puts
+this second report alongside the first and uses the pair to recover all
+five net movements in January.

@@ -9,6 +9,9 @@ to recognize a gain, and what posting the journal can erase.
 [The balance sheet comes before the close](REPORTS.md) follows two
 bookkeepers who close the same year. Why does a €5 refund leave them
 €10 apart in both columns of equity?
+[Between two balance sheets](STATEMENTS.md) follows the company into
+January. Cash rises by €33, equity falls by €17 and the income statement
+shows a loss of €5. Where did the other €12 go?
 
 [What are we allowed to forget?](ACCOUNTS.md) makes the case for an account
 system alongside a type system, from FIFO lots to borrowed pages.
@@ -110,6 +113,32 @@ composes two reports. `project` reads the journal on the smaller chart.
 `closing` writes entries for the original chart, carrying each group's net
 balance to its first member. Run `agda -I src/Books/YearEnd.agda` and
 compare `daybook detailed` with `Operating.daybook grouped`.
+
+## Prepare the income statement and balance sheet together
+
+[Pacioli.Statements](src/Pacioli/Statements.agda) uses one [layout](src/Books/Statements.agda)
+for both statements. Give each line a role: `asset`, `liability`, `capital`,
+`revenue` or `expense`. Split the journal into what came before the period
+and what happened during it. The label is for display only.
+
+```agda
+module Annual = ForPeriod layout "2026" opening operations
+```
+
+Run `agda -I src/Books/Statements.agda` and try:
+
+```agda
+Annual.report "EUR"
+January.report "EUR"
+January.Lines.register January.movements "Retained earnings" "EUR"
+```
+
+`report` prints the income statement, changes in equity and the opening
+and closing balance sheets side by side. `figures` returns the numbers.
+Agda proves that **opening equity + direct equity changes + profit =
+closing equity**. The register traces January's €12 direct change to a
+dividend. [The chapter](STATEMENTS.md) shows how to carry December's
+balance sheet forward without replaying the year.
 
 ## Read the same trades three ways
 

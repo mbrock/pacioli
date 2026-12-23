@@ -242,8 +242,9 @@ liability side. Consider three possible histories:
 
 Even keeping aggregate equity does not distinguish these histories. Keeping
 profit as well still leaves the last two indistinguishable. This is why we
-keep temporary accounts and why it matters what survives closing. In this
-simple model we can reconcile two accounts of the same change:
+keep temporary accounts and why it matters what survives closing. When
+only owner contributions and distributions go directly to equity, we can
+reconcile two accounts of the same change:
 
 $$
 \Delta(A-L)=\text{contributions}-\text{distributions}
@@ -259,6 +260,14 @@ a set of books. Grouping retained earnings, revenue and expenses lets us
 read the equity figure today. To carry it into next year we can also write
 closing entries. Two ways of doing that agree on every operating balance
 and disagree on the gross debits and credits.
+
+[Between two balance sheets](STATEMENTS.md) gives a converse. Keep both
+positions and the income statement for the intervening period. Together
+they determine the net movements in assets, liabilities, permanent equity,
+revenue and expenses. In particular, the change in total equity less
+profit tells us how much went directly to permanent equity. The statements
+alone can't tell us whether a net debit there came from a dividend, a
+closing transfer or several offsetting entries.
 
 ## The wheat grows while the books stand still
 
