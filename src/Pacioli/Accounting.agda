@@ -15,7 +15,8 @@ open import Data.Product.Base using (_,_; proj₁; Σ-syntax)
 open import Pacioli.Core
 open import Pacioli.Vectors using (module NonNegativeVectors)
 
-module Accounting (m n : ℕ) where
+-- A single posting can be placed on any chart with the same commodities.
+module Columns (m : ℕ) where
 
   open NonNegativeVectors m using (Amounts; +-cancelˡ)
 
@@ -23,6 +24,14 @@ module Accounting (m n : ℕ) where
   Amount = NonNegativeVectors.Amount m
 
   module P = Pacioli Amounts +-cancelˡ
+
+  δ : ∀ {k} → Fin k → T-Account Amount → Vector (T-Account Amount) k
+  δ zero    v = v V.∷ replicate _ P.εᵀ
+  δ (suc i) v = P.εᵀ V.∷ δ i v
+
+module Accounting (m n : ℕ) where
+
+  open Columns m public
   open AbelianGroup P.abelianGroup
     renaming (Carrier to T; _≈_ to _≈ᵀ_; _∙_ to _∙ᵀ_; ε to εᵀ; _⁻¹ to _⁻¹ᵀ)
   open import Relation.Binary.Reasoning.Setoid setoid
@@ -61,10 +70,6 @@ module Accounting (m n : ℕ) where
     total f ∙ᵀ total g  ≈⟨ ∙-cong bf bg ⟩
     εᵀ ∙ᵀ εᵀ            ≈⟨ identityˡ εᵀ ⟩
     εᵀ                  ∎)
-
-  δ : ∀ {k} → Fin k → T → Vector T k
-  δ zero    v = v V.∷ replicate _ εᵀ
-  δ (suc i) v = εᵀ V.∷ δ i v
 
   total-δ : ∀ {k} (i : Fin k) v → sum (δ i v) ≈ᵀ v
   total-δ {ℕ.suc k} zero    v = trans (∙-congˡ (total-ε k)) (identityʳ v)

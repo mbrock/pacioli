@@ -14,6 +14,7 @@ open import Pacioli.Vectors public using (module NonNegativeVectors)
 open import Pacioli.Valuation public
 open import Pacioli.Accounting public
 open import Pacioli.Ledger public
+open import Pacioli.Reporting public
 open import Pacioli.Adequacy public
 open import Pacioli.Distinctions public
 open import Pacioli.Transfers public
