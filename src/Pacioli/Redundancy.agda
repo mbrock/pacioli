@@ -4,17 +4,19 @@ module Pacioli.Redundancy where
 
 open import Algebra.Bundles using (AbelianGroup)
 open import Data.Fin.Base using (Fin)
+open import Data.Fin.Patterns using (0F)
 open import Data.Fin.Properties using (_≟_; all?; any?)
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base using (ℕ; _+_; zero; suc)
 import Data.Nat.Properties as ℕ
 open import Data.Product.Base using (∃; ∃₂; _×_; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
-open import Data.Unit.Base using (tt)
+open import Data.Unit.Base using (⊤; tt)
 open import Data.Vec.Base using (replicate)
 import Data.Vec.Properties as Vec
 open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
-open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≢_; refl)
+open import Relation.Binary.PropositionalEquality.Core as Eq using (_≡_; _≢_; refl)
 open import Relation.Nullary.Decidable as Dec using (Dec; yes; no; toWitness; ¬?; _×?_; _⊎?_; _→?_)
+open import Relation.Nullary.Negation.Core using (¬_)
 
 open import Pacioli.Accounting using (module Columns)
 open import Pacioli.Forest using (module Forest)
@@ -58,10 +60,10 @@ module Redundancy {n d : ℕ} (width : Fin d → ℕ)
     Reads : Set
     Reads = ∀ b c → Matches b (send c) i → Matches b (send c) j → entries b ≃ entries c
 
-    either : ∀ b c → Matches b (send c) i → Matches b (send c) j →
-      ∀ k → k ≡ i ⊎ k ≡ j → Matches b (send c) k
-    either b c l r _ (inj₁ refl) = l
-    either b c l r _ (inj₂ refl) = r
+    either : ∀ b x → Matches b x i → Matches b x j →
+      ∀ k → k ≡ i ⊎ k ≡ j → Matches b x k
+    either b x l r _ (inj₁ refl) = l
+    either b x l r _ (inj₂ refl) = r
 
     reads : Clear → Reads
     reads tree b c a z h = B.sufficient Forest.none tree h b c a z (λ _ ())
@@ -70,6 +72,22 @@ module Redundancy {n d : ℕ} (width : Fin d → ℕ)
     exact a nz = mk⇔ (λ read → Equivalence.to (Probe.recovery Forest.none)
       (λ h b c p r _ → read b c p r h)) reads
       where module Probe = B.Probe a nz
+
+    -- If two reports use exactly the available coordinates, a forest
+    -- has just one component. Any two balanced sheets then fit.
+    tight : width i + width j ≡ n + 1 → Clear → B.Independent
+    tight size tree = B.independent λ a b → unique one (Shape.Plan.label a) (Shape.Plan.label b)
+      where
+      none-zero : ∀ k → Forest.count {k} Forest.none ≡ 0
+      none-zero zero = refl
+      none-zero (suc k) = none-zero k
+      zero-pins = ℕ.n≤0⇒n≡0 (ℕ.≤-trans (Shape.Graph.minimal Forest.none tree)
+        (ℕ.≤-reflexive (none-zero n)))
+      one : Shape.components ≡ 1
+      one = ℕ.+-cancelˡ-≡ n _ _ (Eq.trans (Eq.sym Shape.size)
+        (Eq.trans (Eq.cong (_+ (width i + width j)) zero-pins) size))
+      unique : ∀ {k} → k ≡ 1 → ∀ (a b : Fin k) → a ≡ b
+      unique refl 0F 0F = refl
 
   -- Each fault hypothesis specifies the sheets still trustworthy.
   -- This permits correlated faults, e.g. all reports from one custodian.
@@ -148,6 +166,25 @@ module Redundancy {n d : ℕ} (width : Fin d → ℕ)
 
   module One = Faults {d} (λ s i → i ≢ s) (λ s i → ¬? (i ≟ s))
 
+  Consistent : Packet → Set
+  Consistent x = ∃ λ b → ∀ i → Matches b x i
+
+  consistent? : ∀ i j → Pair.Clear i j → ∀ x → Dec (Consistent x)
+  consistent? i j tree x = Dec.map′ (λ { (b , ok) → b , λ k → ok k tt })
+    (λ { (b , ok) → b , λ k _ → ok k }) (All.explain? 0F (i , j , tt , tt , tree) x)
+    where module All = Faults {1} (λ _ _ → ⊤) (λ _ _ → yes tt)
+
+  -- Once the alarm sounds, explaining away different sheets must
+  -- change the reconstructed book. Otherwise it fits every sheet.
+  different : ∀ x → ¬ Consistent x → ∀ s t → s ≢ t → ∀ b c →
+    One.Fits s b x → One.Fits t c x → ¬ (entries b ≃ entries c)
+  different x alarm s t ne b c l r eq = alarm (b , all)
+    where
+    all : ∀ i → Matches b x i
+    all i with i ≟ s
+    ... | no away = l i away
+    ... | yes refl = λ a → G.trans (collect-net (q i) (entries b) (entries c) eq a) (r i ne a)
+
   AnyTwo : Set
   AnyTwo = ∀ i j → i ≢ j → Pair.Clear i j
 
@@ -157,9 +194,9 @@ module Redundancy {n d : ℕ} (width : Fin d → ℕ)
 -- With three sheets, any two suffice for detection. With four this
 -- very same test is necessary and sufficient for correction.
 private
-  other : ∀ s → ∃₂ λ (i j : Fin 3) → i ≢ j × i ≢ s × j ≢ s
+  other : ∀ s → ∃₂ λ (i j : Fin 3) → i ≢ j × i ≢ s × j ≢ s × (∀ k → k ≢ s → k ≡ i ⊎ k ≡ j)
   other = toWitness {a? = all? λ s → any? λ i → any? λ j →
-    ¬? (i ≟ j) ×? ¬? (i ≟ s) ×? ¬? (j ≟ s)} tt
+    ¬? (i ≟ j) ×? ¬? (i ≟ s) ×? ¬? (j ≟ s) ×? (all? λ k → ¬? (k ≟ s) →? (k ≟ i ⊎? k ≟ j))} tt
 
   third : ∀ (i j : Fin 3) → i ≢ j → ∃ λ s → ∀ k → k ≢ s → k ≡ i ⊎ k ≡ j
   third = toWitness {a? = all? λ i → all? λ j → ¬? (i ≟ j) →? (any? λ s →
@@ -177,7 +214,16 @@ module Three {n : ℕ} (w : Fin 3 → ℕ) (q : ∀ i → Fin n → Fin (w i)) (
   open Redundancy w q m
 
   basis : AnyTwo → ∀ s → One.Basis s
-  basis ok s = let i , j , ne , a , b = other s in i , j , a , b , ok i j ne
+  basis ok s = let i , j , ne , a , b , _ = other s in i , j , a , b , ok i j ne
+
+  -- Every choice of suspect works for every packet, even after a
+  -- detected error. No amount of inspection of these figures locates it.
+  every-suspect : (∀ i j → i ≢ j → w i + w j ≡ n + 1) → AnyTwo →
+    ∀ x s → ∃ λ b → One.Fits s b x
+  every-suspect size ok x s =
+    let i , j , ne , _ , _ , cover = other s
+        b , l , r = Pair.tight i j (size i j ne) (ok i j ne) (x i) (x j)
+    in b , λ k a → Pair.either i j b x l r k (cover k a)
 
   detects : AnyTwo → One.Detects
   detects ok s b c fits k = let i , j , l , r , tree = basis ok s in
@@ -188,7 +234,7 @@ module Three {n : ℕ} (w : Fin 3 → ℕ) (q : ∀ i → Fin n → Fin (w i)) (
 
   necessary : Faithful → One.Detects → ∀ i j → i ≢ j → Pair.Reads i j
   necessary faithful detect i j ne b c l r = let s , cover = third i j ne in
-    Equivalence.to (One.detection faithful) detect s b c λ k a _ → Pair.either i j b c l r k (cover k a)
+    Equivalence.to (One.detection faithful) detect s b c λ k a _ → Pair.either i j b (send c) l r k (cover k a)
 
   exact : Faithful → ∀ a → a ≢ replicate m 0 → One.Detects ⇔ AnyTwo
   exact faithful a nz = mk⇔ (λ ok i j ne → Equivalence.to (Pair.exact i j a nz)
@@ -207,7 +253,7 @@ module Four {n : ℕ} (w : Fin 4 → ℕ) (q : ∀ i → Fin n → Fin (w i)) (m
 
   necessary : One.Corrects → ∀ i j → i ≢ j → Pair.Reads i j
   necessary correct i j ne b c l r = let s , t , cover = rest i j ne in
-    Equivalence.to One.correction correct s t b c λ k a z → Pair.either i j b c l r k (cover k a z)
+    Equivalence.to One.correction correct s t b c λ k a z → Pair.either i j b (send c) l r k (cover k a z)
 
   exact : ∀ a → a ≢ replicate m 0 → One.Corrects ⇔ AnyTwo
   exact a nz = mk⇔ (λ ok i j ne → Equivalence.to (Pair.exact i j a nz) (necessary ok i j ne)) corrects
