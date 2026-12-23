@@ -37,5 +37,6 @@ open import Pacioli.WriteLoop public
 open import Pacioli.Odometer public
 open import Pacioli.Handoff public
 open import Pacioli.Retry public
+open import Pacioli.Knowledge public
 open import Pacioli.History public
 open import Pacioli.Examples public

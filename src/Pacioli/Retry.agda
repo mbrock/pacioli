@@ -30,8 +30,7 @@ module Retry {A : Set} {N : ℕ} (input : LinearBuffer.Buffer A N) (tag : Odomet
 
   private
     respond : Link → Bool → Link
-    respond x false = x
-    respond x true  = release x
+    respond x b = if b then release x else x
 
     attempt : ∀ x n b → Shift x (respond (commit x n) b)
     attempt x n false = send x n
@@ -63,11 +62,11 @@ module Retry {A : Set} {N : ℕ} (input : LinearBuffer.Buffer A N) (tag : Odomet
   unpaid : ∀ j → owed (state j) ≡ drop (Ideal.offered j) (unread input)
   unpaid 0 = initial input tag
   unpaid (suc i) = begin
-    owed (state (suc i))                                  ≡⟨ same-debt (commit (state i) (budget i)) (reply i) ⟩
-    owed (commit (state i) (budget i))                    ≡⟨ remaining (state i) (budget i) ⟩
-    drop (budget i) (owed (state i))                      ≡⟨ cong (drop (budget i)) (unpaid i) ⟩
+    owed (state (suc i))                                    ≡⟨ same-debt (commit (state i) (budget i)) (reply i) ⟩
+    owed (commit (state i) (budget i))                      ≡⟨ remaining (state i) (budget i) ⟩
+    drop (budget i) (owed (state i))                        ≡⟨ cong (drop (budget i)) (unpaid i) ⟩
     drop (budget i) (drop (Ideal.offered i) (unread input)) ≡⟨ drop-drop (Ideal.offered i) (budget i) (unread input) ⟩
-    drop (Ideal.offered (suc i)) (unread input)           ∎
+    drop (Ideal.offered (suc i)) (unread input)             ∎
 
   kept : ∀ j → retained (state j) ≡ drop (Ideal.offered (last j)) (unread input)
   kept 0 = refl
@@ -88,17 +87,19 @@ module Retry {A : Set} {N : ℕ} (input : LinearBuffer.Buffer A N) (tag : Odomet
     sent : ℕ → List A
     sent j = delivered (window r (ℕ.z≤′n {j}))
 
+    checkpoint : ∀ j → unread input ≡ sent j ++ held r j
+    checkpoint j = trans (sym opening) (remainder r (closed 0) (ℕ.z≤′n {j}))
+
     private
       rest : ∀ j → held r j ≡ unread (Ideal.state (k j))
       rest j = trans (tracks j) (sym (Ideal.remaining (k j)))
 
     matches : ∀ j → sent j ≡ Ideal.sent (k j)
     matches j = ++-cancelʳ (held r j) _ _ (begin
-      sent j ++ held r j                        ≡⟨ sym (remainder r (closed 0) (ℕ.z≤′n {j})) ⟩
-      held r 0                                  ≡⟨ opening ⟩
-      unread input                              ≡⟨ Ideal.checkpoint (k j) ⟩
+      sent j ++ held r j                             ≡⟨ sym (checkpoint j) ⟩
+      unread input                                   ≡⟨ Ideal.checkpoint (k j) ⟩
       Ideal.sent (k j) ++ unread (Ideal.state (k j)) ≡⟨ cong (Ideal.sent (k j) ++_) (sym (rest j)) ⟩
-      Ideal.sent (k j) ++ held r j              ∎)
+      Ideal.sent (k j) ++ held r j                   ∎)
 
     covered : ∀ j → (length (unread input) ≤ Ideal.offered (k j)) ⇔ (held r j ≡ [])
     covered j = mk⇔
