@@ -274,6 +274,11 @@ also why we say *direct equity changes* rather than *owner transactions*.
 In January the line records a dividend. In the close it records the other
 side of the sweep into retained earnings.
 
+Can we turn this observation into a test for a bookkeeper's proposed
+entries? [What the closing entries remember](CLOSING.md) proves that
+we can check a close from the income lines alone. It also shows why
+checking just the €107 would let a mistake through to January.
+
 ## How much of December does January need?
 
 In one set of books we post the five closing entries. In another we go

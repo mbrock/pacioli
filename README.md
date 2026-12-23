@@ -12,6 +12,9 @@ bookkeepers who close the same year. Why does a €5 refund leave them
 [Between two balance sheets](STATEMENTS.md) follows the company into
 January. Cash rises by €33, equity falls by €17 and the income statement
 shows a loss of €5. Where did the other €12 go?
+[What the closing entries remember](CLOSING.md) starts with a mistake
+that gets both last year's profit and January's loss right. Why is the
+bookkeeper trying to close €13 of revenue in a month with no sales?
 
 [What are we allowed to forget?](ACCOUNTS.md) makes the case for an account
 system alongside a type system, from FIFO lots to borrowed pages.
@@ -139,6 +142,24 @@ Agda proves that **opening equity + direct equity changes + profit =
 closing equity**. The register traces January's €12 direct change to a
 dividend. [The chapter](STATEMENTS.md) shows how to carry December's
 balance sheet forward without replaying the year.
+
+## Check a close without replaying the year
+
+In [Books.Closing](src/Books/Closing.agda), `summary` holds just the
+three income figures. Run `agda -I src/Books/Closing.agda` and try:
+
+```agda
+does (Pair.audit? summary profit-only)
+does (Pair.audit? summary compound)
+daybook (Pair.fromIncome "2026-12-31" "Close to retained earnings" summary)
+Sheet.reopen december compound "retained" "EUR"
+```
+
+Both proposals transfer €107 to retained earnings. Only `compound` clears
+revenue and expenses. [Pacioli.ClosingEntries](src/Pacioli/ClosingEntries.agda)
+generates the close from the income statement alone. With the balance
+sheet and a valid close, we can recover every pre-close net balance,
+including the €60 in retained earnings.
 
 ## Read the same trades three ways
 

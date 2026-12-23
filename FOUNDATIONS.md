@@ -269,6 +269,12 @@ profit tells us how much went directly to permanent equity. The statements
 alone can't tell us whether a net debit there came from a dividend, a
 closing transfer or several offsetting entries.
 
+[What the closing entries remember](CLOSING.md) starts from the other
+end. Choose which accounts carry the balance sheet forward. Which report
+goes to zero at the close and, together with the balance sheet, tells us
+every net balance we had before it? Among groupings of the five roles
+there's exactly one answer: the income statement.
+
 ## The wheat grows while the books stand still
 
 A farmer counts 150 bushels where the books show 100. Suppose we establish

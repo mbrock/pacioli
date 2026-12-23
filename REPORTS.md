@@ -408,4 +408,7 @@ What would we see if we grouped the bank, the loan and retained earnings
 together instead? The three lines left on the page would be **profit,
 revenue and expenses**. [Between two balance sheets](STATEMENTS.md) puts
 this second report alongside the first and uses the pair to recover all
-five net movements in January.
+five net movements in January. [What the closing entries remember](CLOSING.md)
+asks why we chose that particular group. It's the only partition that
+lets us recover all five balances with the balance sheet and goes to
+zero on every line when we close to retained earnings.
