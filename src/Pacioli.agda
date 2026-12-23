@@ -35,5 +35,6 @@ open import Pacioli.LinearBuffer public
 open import Pacioli.BufferTime public
 open import Pacioli.WriteLoop public
 open import Pacioli.Odometer public
+open import Pacioli.Handoff public
 open import Pacioli.History public
 open import Pacioli.Examples public

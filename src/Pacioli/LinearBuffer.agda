@@ -37,10 +37,9 @@ module LinearBuffer (A : Set) (capacity : ℕ) where
     (ℕ.≤-trans ok (length-++-≤ˡ s {xs}))
     (ℕ.≤-trans (ℕ.≤-reflexive (length-++ s {xs})) room)
 
-  private
-    drop-append : ∀ i (s xs : List A) → i ≤ length s → drop i (s ++ xs) ≡ drop i s ++ xs
-    drop-append 0 s xs _ = refl
-    drop-append (suc i) (_ ∷ s) xs (s≤s ok) = drop-append i s xs ok
+  drop-append : ∀ i (s xs : List A) → i ≤ length s → drop i (s ++ xs) ≡ drop i s ++ xs
+  drop-append 0 s xs _ = refl
+  drop-append (suc i) (_ ∷ s) xs (s≤s ok) = drop-append i s xs ok
 
   receipt : ∀ b xs room → Flow (unread b) (unread (append b xs room))
   receipt b xs room = flow xs [] (sym (drop-append (seek b) (storage b) xs (valid b)))

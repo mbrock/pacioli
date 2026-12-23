@@ -3,7 +3,7 @@
 module Pacioli.Custody where
 
 open import Data.List.Base using (List; []; _++_; length)
-open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; ++-cancelʳ; length-++)
 open import Data.Nat.Base using (ℕ)
 import Data.Nat.Base as ℕ
 import Data.Nat.Properties as ℕ
@@ -68,6 +68,28 @@ module Custody (A : Set) where
     (u ++ n) ++ y ≡⟨ cong (_++ y) q ⟩
     (b ++ v) ++ y ≡⟨ ++-assoc b v y ⟩
     b ++ (v ++ y) ∎)
+
+  -- Divide a pipeline by its first stage. If the opening and closing
+  -- inventories split and the intakes agree, the missing stage is FIFO.
+  residual : (up : Flow x y) (whole : Flow (u ++ x) (v ++ y)) →
+    received up ≡ received whole → Flow u v
+  residual {x} {y} {u} {v} (flow a m p) (flow c b q) eq =
+    flow m b (++-cancelʳ y _ _ (begin
+      (u ++ m) ++ y ≡⟨ ++-assoc u m y ⟩
+      u ++ (m ++ y) ≡⟨ cong (u ++_) (sym p) ⟩
+      u ++ (x ++ a) ≡⟨ sym (++-assoc u x a) ⟩
+      (u ++ x) ++ a ≡⟨ cong ((u ++ x) ++_) eq ⟩
+      (u ++ x) ++ c ≡⟨ q ⟩
+      b ++ (v ++ y) ≡⟨ sym (++-assoc b v y) ⟩
+      (b ++ v) ++ y ∎))
+
+  pipeline-residual : (up : Flow x y) (whole : Flow (u ++ x) (v ++ y)) (eq : received up ≡ received whole) →
+    pipeline up (residual {u = u} {v = v} up whole eq) refl ≡ whole
+  pipeline-residual up whole eq = same-flow eq refl
+
+  residual-pipeline : (up : Flow x y) (down : Flow u v) (eq : delivered up ≡ received down) →
+    residual up (pipeline up down eq) refl ≡ down
+  residual-pipeline up down eq = same-flow eq refl
 
   pipeline-idle : ∀ x u → pipeline (idle {x}) (idle {u}) refl ≡ idle
   pipeline-idle x u = same-flow refl refl

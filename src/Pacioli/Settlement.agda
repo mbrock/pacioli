@@ -4,11 +4,12 @@ module Pacioli.Settlement where
 
 open import Data.List.Base using (List; []; _∷_; _++_; length)
 open import Data.List.Properties using (++-monoid; ++-assoc; ++-identityʳ; ++-cancelˡ;
-  ++-conicalˡ; ++-conicalʳ; ∷-injective; length-++; length-++-≤ˡ)
+  ++-conicalˡ; ++-conicalʳ; ∷-injective; length-++; length-++-≤ˡ; length-++-≤ʳ)
 open import Data.Nat.Base using (ℕ; suc; _⊔_; _≤_; _<_; z≤n; s≤s; _≤′_; ≤′-refl; ≤′-step)
 import Data.Nat.Properties as ℕ
 open import Data.Product.Base using (∃; _×_; _,_)
 open import Data.Sum.Base using (inj₁; inj₂)
+open import Function.Bundles using (_⇔_; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; sym; trans)
 open import Relation.Nullary.Negation.Core using (contradiction)
 open import Pacioli.Custody
@@ -89,6 +90,23 @@ module Settlement (A : Set) where
     prefix (a ∷ x) (b ∷ y) eq (s≤s le) with ∷-injective eq
     ... | refl , rest = prepend (a ∷ []) (prefix x y rest le)
 
+  pays : ∀ {x y} (f : Flow x y) → length x ≤ length (delivered f) → x ⊑ delivered f
+  pays {x} f = prefix x (delivered f) (fifo f)
+
+  -- A receipt for the opening word, without seeing any departures.
+  -- It has left exactly when the closing stock fits inside the intake.
+  turnover : ∀ {x y} (f : Flow x y) → (x ⊑ delivered f) ⇔ length y ≤ length (received f)
+  turnover {x} {y} (flow a b eq) = mk⇔ forward backward
+    where
+    forward : x ⊑ b → length y ≤ length a
+    forward (suffix rest p) = ℕ.≤-trans (length-++-≤ʳ y {rest}) (ℕ.≤-reflexive (cong length
+      (++-cancelˡ x _ _ (trans (sym (++-assoc x rest y)) (trans (cong (_++ y) p) (sym eq))))))
+
+    backward : length y ≤ length a → x ⊑ b
+    backward fits = prefix x b eq (ℕ.+-cancelʳ-≤ (length a) _ _ (ℕ.≤-trans
+      (ℕ.≤-reflexive (trans (sym (length-++ x {a})) (trans (cong length eq) (length-++ b {y}))))
+      (ℕ.+-monoʳ-≤ (length b) fits)))
+
   -- A later tick that serves a nonempty queue suffices. If the queue
   -- has emptied meanwhile, some earlier tick must already have served it.
   opportunity : ∀ r → i ≤′ j → AtLeast 1 (held r i) →
@@ -101,7 +119,7 @@ module Settlement (A : Set) where
 
   settlement : ∀ {r} → Responsive r → Settles r
   settlement {r} live i with serve r live i (length (held r i)) ℕ.≤-refl
-  ... | j , p , enough = j , p , prefix (held r i) (delivered (window r p)) (fifo (window r p)) enough
+  ... | j , p , enough = j , p , pays (window r p) enough
 
   response : ∀ {r} → Settles r → Responsive r
   response {r} paid i due with paid i
