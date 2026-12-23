@@ -15,6 +15,9 @@ shows a loss of €5. Where did the other €12 go?
 [What the closing entries remember](CLOSING.md) starts with a mistake
 that gets both last year's profit and January's loss right. Why is the
 bookkeeper trying to close €13 of revenue in a month with no sales?
+[The geometry of missing information](GEOMETRY.md) compares two pairs
+of reports. Both turn five accounts into two sets of three. Why can we
+recover the company's books but lose track of who borrowed which page?
 
 [What are we allowed to forget?](ACCOUNTS.md) makes the case for an account
 system alongside a type system, from FIFO lots to borrowed pages.
@@ -162,6 +165,26 @@ revenue and expenses. [Pacioli.ClosingEntries](src/Pacioli/ClosingEntries.agda)
 generates the close from the income statement alone. With the balance
 sheet and a valid close, we can recover every pre-close net balance,
 including the €60 in retained earnings.
+
+## Find out what two reports miss
+
+Give [Pacioli.CrossCheck](src/Pacioli/CrossCheck.agda) two reports on
+the same chart. It can audit the design before you post a single entry.
+Run `agda -I src/Books/Pairing.agda` and try:
+
+```agda
+Loans.ambiguous
+Loans.recommended
+Loans.explain "Ada:A" "page"
+Company.Detailed.recommended
+```
+
+The [loan reports](src/Books/Pairing.agda) leave four balances in doubt.
+Keeping just `Ada:A` settles all four. `explain` prints a journal that
+changes `Ada:A` without moving either report's net balances. For the
+company, keeping consulting, sales and fees alongside the two statements
+lets us recover all eight original balances. [The chapter](GEOMETRY.md)
+shows why no smaller selection works.
 
 ## Read the same trades three ways
 

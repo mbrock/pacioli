@@ -426,6 +426,11 @@ unique net solution. `Companion.Balances.Split` constructs it and proves
 both round trips. For our company it says retained earnings must be
 equity less profit, 167 − 107 = 60.
 
+[The geometry of missing information](GEOMETRY.md#why-the-financial-statements-work)
+derives the same €60 without choosing any carriers. It also asks what
+happens if we want the eight balances behind these five. Which three
+extra figures should we have kept?
+
 When does $QTy$ vanish, so that we can simply **add** the lifted
 reports $Sx+Ty$? That depends on which account carries profit.
 

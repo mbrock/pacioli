@@ -30,11 +30,17 @@ at the time of the attempt. Each choice buys us something different:
 2. Naming pages let us attribute the discrepancy.
 3. A rule about admissible returns let us prevent it.
 
-Even the second choice may be too coarse. Suppose we return A, lend it
-again, and receive a late return from the first borrower. The page really
-is on loan. Which loan did the caller settle? We may need to name the
-**occasion** as well as the object. A fresh loan number changes what the
-books can express.
+What if each page comes back once, but from the wrong borrower? We can
+keep accounts by page and by borrower and still miss the error.
+[The geometry of missing information](GEOMETRY.md) shows how to detect
+that gap in the reports before we lend a single page.
+
+Even naming the borrower and the page together may be too coarse.
+Suppose we take A back, lend it to the same borrower again, and receive
+a late duplicate of the first return. The page really is on loan to
+this borrower. Which loan did the caller settle? We may need to name
+the **occasion** as well as the object. A fresh loan number changes
+what the books can express.
 
 This is a useful reading of the old idea that a transaction is a
 *quantified distinction*. Move €40 from bank to cash. The household sees
