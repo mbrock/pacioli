@@ -5,7 +5,7 @@ module Pacioli.ClosingEntries where
 open import Algebra.Bundles using (AbelianGroup)
 open import Data.Fin.Properties using (all?)
 open import Data.Integer.Base using (ℤ; _+_; -_)
-open import Data.Integer.Properties using (_≟_; +-0-abelianGroup; +-identityʳ; +-inverseˡ)
+open import Data.Integer.Properties using (_≟_; +-0-abelianGroup; +-inverseˡ)
 open import Data.List.Base using (length)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Product.Function.NonDependent.Propositional using (_×-⇔_)
@@ -34,7 +34,7 @@ module Paired {source : Chart} (position income : Report source) {{ok : Companio
     module Test = Companion Position.bucket Position.representative Position.covers Income.bucket
     module Net = Test.Balances (length (Chart.units source))
     shape = toWitness {a? = Test.shape?} ok
-    open import Algebra.Properties.AbelianGroup +-0-abelianGroup using (identityʳ-unique; inverseˡ-unique)
+    open import Algebra.Properties.AbelianGroup +-0-abelianGroup using (inverseˡ-unique)
 
   -- The isolated closing journal gives every signed income line in reverse.
   fromClose : Source.Journal → Income.AccountName → Income.Commodity → ℤ
@@ -64,16 +64,8 @@ module Paired {source : Chart} (position income : Report source) {{ok : Companio
   -- statement. We need not know the old position to check that it didn't move.
   audit : ∀ js summary → Income.SameBalances summary (Income.project js) →
     ∀ cs → Position.IsClose js cs ⇔ Fits summary cs
-  audit js summary matches cs = preserves ×-⇔ reverses
+  audit js summary matches cs = Position.preserves js cs ×-⇔ reverses
     where
-    preserves : Position.Agreement (js ++ cs) js ⇔ Position.Agreement cs []
-    preserves = mk⇔
-      (λ same a u → trans (identityʳ-unique _ _ (trans (sym (Position.projected-sum js cs a u)) (same a u)))
-        (sym (Position.balance-empty a u)))
-      (λ silent a u → trans (Position.projected-sum js cs a u)
-        (trans (cong (Position.balance (Position.project js) a u +_)
-          (trans (silent a u) (Position.balance-empty a u))) (+-identityʳ _)))
-
     reverses : Position.Cleared (js ++ cs) ⇔ (∀ a u → fromClose cs a u ≡ Income.balance summary a u)
     reverses = mk⇔
       (λ zero a u → sym (trans (matches a u) (inverseˡ-unique _ _ (trans (sym (Income.projected-sum js cs a u))

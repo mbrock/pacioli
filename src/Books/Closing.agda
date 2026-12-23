@@ -53,6 +53,18 @@ one-entry = refl
 two-transfers : turnover grouped "retained" "EUR" ≡ 13 // 120
 two-transfers = refl
 
+-- Closing the full books again gives no entries. Closing just the
+-- compound entry reverses it, then a third sweep gives the usual pair.
+opposite : Journal
+opposite = Sheet.closing "2027-01-01" "Reverse the close" compound
+
+undo = Sheet.isolated trial compound opposite accepted
+  (toWitness {a? = Sheet.isClose? compound opposite} tt)
+
+again : Sheet.closing "2026-12-31" "Close to retained earnings" opposite ≡ grouped
+again = Sheet.alternates "2026-12-31" "Close to retained earnings" trial compound opposite
+  (proj₂ accepted) (Sheet.cleared "2027-01-01" "Reverse the close" compound)
+
 -- The companion of the balance sheet, checked against its choice of carriers.
 income : Report Operating.target
 income = by do

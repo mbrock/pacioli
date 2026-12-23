@@ -7,7 +7,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Fin.Properties using (_≟_; all?)
 open import Data.Integer.Base using (ℤ; _+_; _-_)
-open import Data.Integer.Properties using (+-0-abelianGroup)
+open import Data.Integer.Properties using (+-0-abelianGroup; +-identityʳ)
 open import Data.List.Base using (List; length; map; filter)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
@@ -178,8 +178,9 @@ module View {source : Chart} (report : Report source) where
     module Internal = Reconciliation m bucket
     module Sweep = Internal.Using representative covers
     module G = AbelianGroup L.R.P.abelianGroup
-    open import Algebra.Properties.AbelianGroup L.R.P.abelianGroup using (∙-cancelˡ)
-    open import Algebra.Properties.AbelianGroup +-0-abelianGroup using (x≈z//y) renaming (∙-cancelʳ to +-cancelʳ)
+    open import Algebra.Properties.AbelianGroup L.R.P.abelianGroup using (∙-cancelˡ; inverseˡ-unique; inverseʳ-unique)
+    open import Algebra.Properties.AbelianGroup +-0-abelianGroup using (x≈z//y; identityʳ-unique)
+      renaming (∙-cancelʳ to +-cancelʳ)
     open Adjustments source bucket
 
   module Projection = Along bucket
@@ -223,6 +224,13 @@ module View {source : Chart} (report : Report source) where
       (trans (cong (_+ balance (project later) a u) (same a u)) (sym (projected-sum ks later a u))))
     (λ same a u → +-cancelʳ (balance (project later) a u) _ _
       (trans (sym (projected-sum js later a u)) (trans (same a u) (projected-sum ks later a u))))
+
+  preserves : ∀ js cs → Agreement (js ++ cs) js ⇔ Agreement cs []
+  preserves js cs = mk⇔
+    (λ same a u → trans (identityʳ-unique _ _ (trans (sym (projected-sum js cs a u)) (same a u)))
+      (sym (balance-empty a u)))
+    (λ silent a u → trans (projected-sum js cs a u)
+      (trans (cong (balance (project js) a u +_) (trans (silent a u) (balance-empty a u))) (+-identityʳ _)))
 
   unchanged : ∀ date memo js → Agreement (js ++ closing date memo js) js
   unchanged date memo js = Equivalence.to (same-balances (project after) (project js)) λ j →
@@ -290,6 +298,22 @@ module View {source : Chart} (report : Report source) where
 
   reclose : ∀ date memo js → Cleared js → closing date memo js ≡ []
   reclose date memo js zeroed = cong (issue date memo) (Sweep.nothing-to-close (Source.close js) zeroed)
+
+  -- Close the entries alone instead. They report zero, so clearing them
+  -- must give a full reversal, even when both closes were written by hand.
+  isolated : ∀ js cs ds → IsClose js cs → IsClose cs ds → Source.SameBalances (cs ++ ds) []
+  isolated js cs ds (first , _) (second , clear) = Equivalence.to (Source.same-balances (cs ++ ds) [])
+    (Sweep.determines (Source.close (cs ++ ds)) (Source.close [])
+      (Equivalence.from (agreement (cs ++ ds) []) (λ a u → trans (second a u) (silent a u))) clear)
+    where silent = Equivalence.to (preserves js cs) first
+
+  -- Two resets restore the initial temporary balances: both js and ds
+  -- cancel cs there. The next generated list is literally the first one.
+  alternates : ∀ date memo js cs ds → Cleared (js ++ cs) → Cleared (cs ++ ds) →
+    closing date memo ds ≡ closing date memo js
+  alternates date memo js cs ds first second = closing-cong date memo ds js λ i temp →
+    G.trans (inverseʳ-unique _ _ (G.trans (G.sym (G.reflexive (Source.close-sum cs ds i))) (second i temp)))
+      (G.sym (inverseˡ-unique _ _ (G.trans (G.sym (G.reflexive (Source.close-sum js cs i))) (first i temp))))
 
   Outcome : Source.Journal → Source.Journal → Maybe Source.Journal → Set
   Outcome js ks nothing = ¬ Agreement js ks
