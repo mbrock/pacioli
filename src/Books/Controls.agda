@@ -160,3 +160,56 @@ accused = refl
 
 wrong-bank : Framed.restore "bank" "EUR" ≡ + 212
 wrong-bank = refl
+
+-- One export feeds both statements. The two controls were saved separately.
+module MissingRefund where
+  open import Books.YearEnd using (module Sheet)
+  open import Agda.Builtin.String using (primStringEquality)
+  open import Data.Bool.Base using (not)
+  open import Data.Fin.Properties using (_≟_)
+  open import Data.List.Base using (filterᵇ)
+  open import Data.Product.Base using (_,_)
+  open import Relation.Binary.PropositionalEquality.Core using (_≢_)
+  open import Relation.Nullary.Decidable using (¬?; toWitness)
+  open import Relation.Nullary.Negation.Core using (¬_; contradiction)
+
+  incomplete : Operating.Journal
+  incomplete = filterᵇ keep trial
+    where keep = λ e → not (primStringEquality (Operating.Entry.description e) "Partial refund")
+
+  packet = Desk.file (Sheet.project incomplete) (Income.project incomplete) totals detail
+  module BySheet = Desk.From packet {{tt}}
+
+  blames-check : BySheet.discrepancy ≡ just 2F
+  blames-check = refl
+
+  source : Fin 4 → Fin 3
+  source 0F = 0F
+  source 1F = 0F
+  source 2F = 1F
+  source 3F = 2F
+
+  module BySource = Desk.Code.Faults (λ s i → source i ≢ s) (λ s i → ¬? (source i ≟ s))
+
+  -- Losing the export leaves both controls. Losing either control
+  -- leaves both statements. Either pair suffices for detection.
+  private
+    controls = toWitness {a? = Desk.Code.Pair.clear? 2F 3F} tt
+    statements = toWitness {a? = Desk.Code.Pair.clear? 0F 1F} tt
+
+  basis : ∀ s → BySource.Basis s
+  basis 0F = 2F , 3F , (λ ()) , (λ ()) , controls
+  basis 1F = 0F , 1F , (λ ()) , (λ ()) , statements
+  basis 2F = 0F , 1F , (λ ()) , (λ ()) , statements
+
+  detects : BySource.Detects
+  detects = BySource.detects basis
+
+  -- The very same packet has two explanations with just one faulty source.
+  bad-export = toWitness {a? = BySource.fits? 0F (Operating.close trial) (Desk.net packet)} tt
+  bad-check = toWitness {a? = BySource.fits? 1F (Operating.close incomplete) (Desk.net packet)} tt
+
+  ambiguous : ¬ BySource.Corrects
+  ambiguous correct = contradiction
+    (correct 0F 1F (Operating.close trial) (Operating.close incomplete)
+      (Desk.net packet) bad-export bad-check 0F) (λ ())

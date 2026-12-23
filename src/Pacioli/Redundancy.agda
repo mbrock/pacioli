@@ -142,11 +142,16 @@ module Redundancy {n d : ℕ} (width : Fin d → ℕ)
       suffices enough s t b c x u v = enough s t b c λ i l r j →
         G.trans (u i l j) (G.sym (v i r j))
 
-    -- A surviving forest pair supplies a candidate. Check every other
-    -- trusted sheet against it. Failure rules out *all* possible books.
+    -- A surviving forest pair determines the book under this hypothesis.
     Basis : Fin h → Set
     Basis s = ∃₂ λ i j → keep s i × keep s j × Pair.Clear i j
 
+    detects : (∀ s → Basis s) → Detects
+    detects basis s b c fits k = let i , j , l , r , tree = basis s in
+      collect-net (q k) (entries b) (entries c) (Pair.reads i j tree b c (fits i l) (fits j r))
+
+    -- Check every other trusted sheet against the candidate. Failure
+    -- rules out all possible books, not just the one we constructed.
     explain? : ∀ s → Basis s → ∀ x → Dec (∃ λ b → Fits s b x)
     explain? s (i , j , l , r , tree) x = check (Pair.B.join? i j (x i) (x j))
       where
@@ -239,11 +244,7 @@ module Three {n : ℕ} (w : Fin 3 → ℕ) (q : ∀ i → Fin n → Fin (w i)) (
     in b , λ k a → Pair.either i j b x l r k (cover-three s i j ne l′ r′ k a)
 
   detects : AnyTwo → One.Detects
-  detects ok s b c fits k = let i , j , l , r , tree = basis ok s in
-    collect-net (q k) (entries b) (entries c) (Pair.reads i j tree b c (fits i l) (fits j r))
-    where
-    open Reporting m
-    open Bookkeeping m n using (entries)
+  detects ok = One.detects (basis ok)
 
   necessary : Faithful → One.Detects → ∀ i j → i ≢ j → Pair.Reads i j
   necessary faithful detect i j ne b c l r = let s , cover = third i j ne in
