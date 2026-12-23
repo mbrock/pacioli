@@ -18,6 +18,7 @@ open import Pacioli.Reporting public
 open import Pacioli.Adequacy public
 open import Pacioli.Distinctions public
 open import Pacioli.Transfers public
+open import Pacioli.Reconciliation public
 open import Pacioli.Solvency public
 open import Pacioli.RingBuffer public
 open import Pacioli.Permission public

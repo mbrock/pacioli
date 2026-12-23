@@ -42,16 +42,17 @@ module Transfers where
       ... | yes refl = here i P.εᵀ
       ... | no diff = away i k P.εᵀ diff
 
-      zero-row : ∀ i j k → swapRow (replicate m 0) i j k P.≈ᵀ P.εᵀ
-      zero-row i j k rewrite empty i k | empty j k = P.∙ᵀ-identityʳ P.εᵀ
+    zero-row : ∀ i j k → swapRow (replicate m 0) i j k P.≈ᵀ P.εᵀ
+    zero-row i j k rewrite empty i k | empty j k = P.∙ᵀ-identityʳ P.εᵀ
 
-      internal : ∀ x i k → swapRow x i i k P.≈ᵀ P.εᵀ
-      internal x i k with i ≟ k
-      ... | yes refl rewrite here i (P.embed DB x) | here i (P.embed CB x) =
-        P.∙ᵀ-inverseʳ (P.embed DB x)
-      ... | no diff rewrite away i k (P.embed DB x) diff | away i k (P.embed CB x) diff =
-        P.∙ᵀ-identityʳ P.εᵀ
+    internal : ∀ x i k → swapRow x i i k P.≈ᵀ P.εᵀ
+    internal x i k with i ≟ k
+    ... | yes refl rewrite here i (P.embed DB x) | here i (P.embed CB x) =
+      P.∙ᵀ-inverseʳ (P.embed DB x)
+    ... | no diff rewrite away i k (P.embed DB x) diff | away i k (P.embed CB x) diff =
+      P.∙ᵀ-identityʳ P.εᵀ
 
+    private
       -- At distinct endpoints the debit bucket alone detects the amount.
       external : ∀ x i j → i ≢ j → swapRow x i j i P.≈ᵀ P.εᵀ → x ≡ replicate m 0
       external x i j diff rewrite here i (P.embed DB x) | away j i (P.embed CB x) (λ e → diff (sym e)) =
