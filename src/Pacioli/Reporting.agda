@@ -56,11 +56,11 @@ module Reporting (m : ℕ) where
     at (suc i) zero    law here away = away
     at (suc i) (suc j) law here away = at i j law here away
 
-    sum-δ : (i : Fin k) (t : T) → sum (δ i t) ≡ t
-    sum-δ {ℕ.suc k} zero t = trans (cong (t ∙ᵀ_) (sum-replicate-zero k)) (identityʳ t)
-    sum-δ (suc i) t = trans (identityˡ _) (sum-δ i t)
-
   module Gross = CommutativeMonoid gross
+
+  sum-δ : (i : Fin k) (t : T) → sum (δ i t) ≡ t
+  sum-δ {ℕ.suc k} zero t = trans (cong (t ∙ᵀ_) (sum-replicate-zero k)) (identityʳ t)
+  sum-δ (suc i) t = trans (identityˡ _) (sum-δ i t)
 
   δ-ε : ∀ (a : Fin n) j → δ a εᵀ j ≡ εᵀ
   δ-ε a j = at a j (λ put → put εᵀ ≡ εᵀ) refl refl
