@@ -2,6 +2,7 @@
 
 module Pacioli.ClosingEntries where
 
+open import Algebra.Bundles using (AbelianGroup)
 open import Data.Fin.Properties using (all?)
 open import Data.Integer.Base using (ℤ; _+_; -_)
 open import Data.Integer.Properties using (_≟_; +-0-abelianGroup; +-identityʳ; +-inverseˡ)
@@ -13,7 +14,8 @@ open import Function.Construct.Composition using (_⇔-∘_)
 open import Relation.Binary.PropositionalEquality.Core using (_≡_; refl; trans; sym; cong)
 open import Relation.Nullary.Decidable.Core using (Dec; _×?_; map′; True; toWitness)
 
-open import Pacioli.Companion using (module Companion)
+open import Pacioli.Companion using (module Companion; module Reciprocity)
+open import Pacioli.Ledger using (module Bookkeeping)
 open import Pacioli.Reports public
 
 Companions : ∀ {source} → Report source → Report source → Set
@@ -111,3 +113,26 @@ module Paired {source : Chart} (position income : Report source) {{ok : Companio
     fromIncome date memo summary ≡ Position.closing date memo js
   from-income date memo js summary same = Equivalence.to (receipt date memo (Income.lift summary) js)
     (λ a u → trans (Income.project-lift summary a u) (same a u))
+
+  -- If the reports work both ways, closing the SAME journal once each
+  -- way produces the two halves of a complete reversal, even by hand.
+  reversal : {{back : Companions income position}} → ∀ js cs ds →
+    Position.IsClose js cs → Income.IsClose js ds → Source.SameBalances ((js ++ cs) ++ ds) []
+  reversal {{back}} js cs ds first second = Equivalence.to (Source.same-balances ((js ++ cs) ++ ds) []) λ i →
+    G.trans (G.reflexive (Source.close-sum (js ++ cs) ds i))
+      (identityˡ-unique _ _ (G.trans (G.assoc _ _ _) (G.trans
+        (G.∙-cong (Position.normal-form js cs first i) (other i)) (split i))))
+    where
+    m = length (Chart.units source)
+    module L = Bookkeeping m (length (Chart.accounts source))
+    module G = AbelianGroup L.R.P.abelianGroup
+    open import Algebra.Properties.AbelianGroup L.R.P.abelianGroup using (identityˡ-unique)
+    module Both = Reciprocity Position.bucket Position.representative Position.covers
+      Income.bucket Income.representative Income.covers shape
+    module B = Both.Balances m
+    commute = Equivalence.to Both.symmetry (toWitness {a? = Both.Other.shape?} back)
+    split = B.net commute (Source.close js)
+    other : ∀ i → L.entries (Source.close ds) i G.∙ L.entries (Source.close js) i G.≈
+      B.activity (L.entries (Source.close js)) i
+    other i = G.trans (G.comm _ _) (G.trans (G.sym (G.reflexive (Source.close-sum js ds i)))
+      (Income.normal-form js ds second i))

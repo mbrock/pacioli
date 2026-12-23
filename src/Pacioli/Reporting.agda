@@ -10,7 +10,7 @@ open import Data.Fin.Properties using (_≟_)
 open import Data.List.Base using ([]; _∷_; map)
 open import Data.List.Relation.Binary.Pointwise.Base using (Pointwise; []; _∷_)
 open import Data.Nat.Base as ℕ using (ℕ)
-open import Data.Product.Base using (_,_; proj₁; proj₂)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Vec.Functional using (Vector; tail)
 open import Function.Base using (id; _∘_)
 open import Level using (0ℓ)
@@ -152,6 +152,21 @@ module Reporting (m : ℕ) where
   collect-id : (f : Vector T n) → collect id f ≗ f
   collect-id {ℕ.suc n} f zero = trans (cong (f zero ∙ᵀ_) (sum-replicate-zero n)) (identityʳ _)
   collect-id {ℕ.suc n} f (suc i) = trans (identityˡ _) (collect-id (tail f) i)
+
+  -- If u moves postings only between fixed points of p, one of the two
+  -- copies stays put. The other ends up where u followed by p sends it.
+  collect-overlap : ∀ (p u : Fin n → Fin n) → (∀ i → u i ≢ i → p i ≡ i × p (u i) ≡ u i) →
+    ∀ f j → collect p f j ∙ᵀ collect u f j ≡ f j ∙ᵀ collect (p ∘ u) f j
+  collect-overlap {n} p u within f j = trans (sym (∑-distrib-+ (send p) (send u)))
+    (trans (sum-cong-≗ step) (trans (∑-distrib-+ (send id) (send (p ∘ u)))
+      (cong (_∙ᵀ collect (p ∘ u) f j) (collect-id f j))))
+    where
+    send : (Fin n → Fin n) → Vector T n
+    send g i = δ (g i) (f i) j
+    step : ∀ i → send p i ∙ᵀ send u i ≡ send id i ∙ᵀ send (p ∘ u) i
+    step i with u i ≟ i
+    ... | yes fixed rewrite fixed = Gross.comm _ _
+    ... | no moved rewrite proj₁ (within i moved) | proj₂ (within i moved) = refl
 
   collect-∘ : (q : Fin n → Fin k) (r : Fin k → Fin l) (f : Vector T n) →
     collect r (collect q f) ≗ collect (r ∘ q) f

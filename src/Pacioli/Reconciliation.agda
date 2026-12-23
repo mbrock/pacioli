@@ -226,6 +226,15 @@ module Reconciliation (m : ℕ) {n k : ℕ} (q : Fin n → Fin k) where
       collect s (collect q (entries b)) i
     closed b i = trans (posted b (closing b) i) (offset b i)
 
+    -- The cleared books are precisely the fixed points of report and lift.
+    fixed : ∀ b → Cleared b ⇔ (∀ i → entries b i ≈ collect s (collect q (entries b)) i)
+    fixed b = mk⇔ forward (λ same i temp → trans (same i) (reflexive (off f i temp)))
+      where
+      f = collect q (entries b)
+      forward : Cleared b → ∀ i → entries b i ≈ collect s f i
+      forward clear i with closed b i
+      ... | eq rewrite nothing-to-close b clear = eq
+
     -- Cancel the same journal from the same closing position.
     determines : ∀ b c → SameReport b c → SameTemporary b c → ∀ i → entries b i ≈ entries c i
     determines b c same temp i = ∙-cancelʳ (adjustment b i) _ _

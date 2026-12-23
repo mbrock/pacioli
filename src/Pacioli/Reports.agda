@@ -238,16 +238,20 @@ module View {source : Chart} (report : Report source) where
     ×? Sweep.cleared? after
     where after = Source.close (js ++ cs)
 
+  normal-form : ∀ js cs → IsClose js cs → ∀ i → L.entries (Source.close (js ++ cs)) i G.≈
+    collect representative (collect bucket (L.entries (Source.close js))) i
+  normal-form js cs (same , clear) i = G.trans (Equivalence.to (Sweep.fixed after) clear i)
+    (collect-net representative (collect bucket (L.entries after)) (collect bucket (L.entries (Source.close js)))
+      (Equivalence.from (agreement (js ++ cs) js) same) i)
+    where after = Source.close (js ++ cs)
+
   -- These two requirements fix the net effect of any closing procedure.
   unique-close : ∀ js cs ds → IsClose js cs → IsClose js ds → Source.SameBalances cs ds
-  unique-close js cs ds (p , c) (q , d) = Equivalence.to (Source.same-balances cs ds) λ i →
+  unique-close js cs ds c d = Equivalence.to (Source.same-balances cs ds) λ i →
     ∙-cancelˡ (L.entries (Source.close js) i) _ _
       (G.trans (G.sym (G.reflexive (Source.close-sum js cs i)))
         (G.trans (same i) (G.reflexive (Source.close-sum js ds i))))
-    where
-    same = Sweep.determines (Source.close (js ++ cs)) (Source.close (js ++ ds))
-      (Equivalence.from (agreement (js ++ cs) (js ++ ds)) (λ a u → trans (p a u) (sym (q a u))))
-      (λ i temp → G.trans (c i temp) (G.sym (d i temp)))
+    where same = λ i → G.trans (normal-form js cs c i) (G.sym (normal-form js ds d i))
 
   -- The next sweep ignores the entire cleared past, even at list equality.
   restart : ∀ date memo before during → Cleared before →

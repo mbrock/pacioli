@@ -102,3 +102,40 @@ fresh-start = Sheet.restart "2027-01-31" "January" (trial ++ compound) month (pr
 
 loss : fromClose (Sheet.closing "2027-01-31" "January" month) "profit" "EUR" ≡ - (+ 5)
 loss = refl
+
+-- A mathematical experiment on a copy of the books. Preserve income
+-- instead of position, clearing the bank and loan into retained earnings.
+module Other = Paired income balanceSheet {{tt}}
+
+mirror : Journal
+mirror = Income.closing "2026-12-31" "Keep income" trial
+
+equity : Other.fromClose mirror "equity" "EUR" ≡ + 167
+equity = refl
+
+all-zero = reversal {{tt}} trial compound mirror accepted (toWitness {a? = Income.isClose? trial mirror} tt)
+
+-- Lifting the two projected journals instead of posting the closing
+-- entries gives back the original columns plus the trial totals at K.
+lifted : Journal
+lifted = Sheet.lift (Sheet.project trial) ++ Income.lift (Income.project trial)
+
+extra-copy : turnover lifted "retained" "EUR" ≡ 240 // 300
+extra-copy = refl
+
+-- Same income figures, different carrier of profit. Now the reverse
+-- operation leaves €107 in the bank after the two closes.
+viaBank : Report Operating.target
+viaBank = by do
+  group "profit"   DB ("bank" ∷ "retained" ∷ "loan" ∷ [])
+  group "revenue"  CB [ "revenue" ]
+  group "expenses" DB [ "expenses" ]
+  end
+
+module OneWay = Paired balanceSheet viaBank {{tt}}
+
+remainder : Journal
+remainder = (trial ++ compound) ++ OneWay.Income.closing "2026-12-31" "Keep income" trial
+
+stranded : balance remainder "bank" "EUR" ≡ + 107
+stranded = refl

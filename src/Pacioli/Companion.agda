@@ -7,9 +7,9 @@ open import Data.Fin.Base using (Fin)
 open import Data.Fin.Properties using (_≟_; all?)
 open import Data.Nat.Base using (ℕ)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
-open import Data.Vec.Base using (replicate)
+open import Data.Vec.Base using (replicate; _∷_; [])
 open import Function.Base using (_∘_; id)
-open import Function.Bundles using (_⇔_; mk⇔)
+open import Function.Bundles using (_⇔_; mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality.Core as Eq using (_≡_; _≢_; _≗_; cong)
 open import Relation.Nullary.Decidable.Core using (Dec; yes; no; ¬?; _×?_; _→?_; decidable-stable)
 
@@ -170,3 +170,89 @@ module Companion {n k l : ℕ} (q : Fin n → Fin k) (s : Fin k → Fin n)
       characterisation : Shape ⇔ (Erased × Together)
       characterisation = mk⇔ (λ { (pool , singles) → erases pool , together singles })
         (λ { (erased , joint) → must-pool erased , must-separate erased joint })
+
+-- Give the income report its own choice of carriers t. Can we exchange
+-- the roles of the two reports? This depends on where t puts profit.
+module Reciprocity {n k l : ℕ} (q : Fin n → Fin k) (s : Fin k → Fin n) (qs : q ∘ s ≗ id)
+  (r : Fin n → Fin l) (t : Fin l → Fin n) (rt : r ∘ t ≗ id) (pair : Companion.Shape q s qs r) where
+  module Other = Companion r t rt q
+
+  p u pivot : Fin n → Fin n
+  p = s ∘ q
+  u = t ∘ r
+  pivot = u ∘ p
+
+  one-pivot : ∀ i j → pivot i ≡ pivot j
+  one-pivot i j = cong t (proj₁ pair (q i) (q j))
+
+  Commute : Set
+  Commute = p ∘ u ≗ u ∘ p
+
+  private
+    -- Neither end of a move under u can be a temporary: those are singletons.
+    within : ∀ i → u i ≢ i → p i ≡ i × p (u i) ≡ u i
+    within i moved =
+      decidable-stable (p i ≟ i) (λ temp → moved (Eq.sym (proj₂ pair i temp (u i) (Eq.sym (rt (r i)))))) ,
+      decidable-stable (p (u i) ≟ u i) (λ temp → moved (proj₂ pair (u i) temp i (rt (r i))))
+
+    carrier : ∀ i → p (pivot i) ≡ pivot i
+    carrier i with u (p i) ≟ p i
+    ... | yes eq rewrite eq = cong s (qs (q i))
+    ... | no moved = proj₂ (within (p i) moved)
+
+  commutes : Other.Pools → Commute
+  commutes pool i = Eq.trans (cong s (pool (r i) (r (p i)))) (carrier i)
+
+  module Balances (m : ℕ) where
+    private
+      module A = Accounting m n
+      module C = Reconciliation.Using m r t rt
+      open Bookkeeping m n using (Entries; Ledger; entries; balanced)
+      open Reporting m
+      open AbelianGroup A.P.abelianGroup
+      open import Algebra.Properties.AbelianGroup A.P.abelianGroup using (identityˡ-unique)
+
+    position activity : Entries → Entries
+    position f = collect s (collect q f)
+    activity f = collect t (collect r f)
+
+    -- The overlap is exactly the position of the lifted activity. This
+    -- counts every debit and credit, even on an unbalanced row.
+    gross : ∀ f i → position f i ∙ activity f i ≡ f i ∙ collect (p ∘ u) f i
+    gross f i = Eq.trans (Eq.cong₂ _∙_ (collect-∘ q s f i) (collect-∘ r t f i))
+      (collect-overlap p u within f i)
+
+    -- In the reciprocal case the entire extra copy is on one account.
+    trial : Commute → ∀ a f i → position f i ∙ activity f i ≡ f i ∙ A.δ (pivot a) (A.total f) i
+    trial same a f i = Eq.trans (gross f i) (cong (f i ∙_)
+      (Eq.trans (collect-map (λ j → Eq.trans (same j) (one-pivot j a)) f i) (collect-const (pivot a) f i)))
+
+    Superpose : Set
+    Superpose = ∀ (b : Ledger) i → let f = entries b in position f i ∙ activity f i ≈ f i
+
+    net : Commute → Superpose
+    net same b i = trans (reflexive (gross f i)) (trans (∙-congˡ
+      (trans (reflexive (collect-map same f i)) (pooled pivot one-pivot f (balanced b) i))) (identityʳ _))
+      where f = entries b
+
+    -- Conversely, on books already cleared towards activity, adding back
+    -- the position must do nothing. This forces all its lines to be zero.
+    private
+      erased : Superpose → Other.Balances.Erased m
+      erased add b clear j = trans (sym (reflexive (Quotient.section q s qs (collect q f) j)))
+        (trans (collect-net q (position f) (λ _ → ε) zero j) (reflexive (collect-ε q j)))
+        where
+        f = entries b
+        zero : ∀ i → position f i ≈ ε
+        zero i = identityˡ-unique _ _ (trans (∙-congˡ (Equivalence.to (C.fixed b) clear i)) (add b i))
+
+    reciprocal : ∀ x → x ≢ replicate m 0 → Other.Shape ⇔ Superpose
+    reciprocal x nz = mk⇔ (λ shape → net (commutes (proj₁ shape))) λ add →
+      Equivalence.from (Other.Balances.Probe.characterisation m x nz)
+        (erased add , λ b c inc pos → Companion.Balances.together q s qs r m (proj₂ pair) b c pos inc)
+
+  -- A single test commodity suffices to turn the balance law back into
+  -- a theorem about the names, including on an empty chart.
+  symmetry : Other.Shape ⇔ Commute
+  symmetry = mk⇔ (λ shape → commutes (proj₁ shape))
+    (λ same → Equivalence.from (Balances.reciprocal 1 (1 ∷ []) (λ ())) (Balances.net 1 same))
