@@ -6,10 +6,10 @@ open import Algebra.Bundles using (AbelianGroup)
 open import Data.Fin.Base using (Fin)
 open import Data.Fin.Patterns using (0F; 1F; 2F; 3F; 4F)
 open import Data.Integer.Base using (ℤ; _+_; _-_)
-open import Data.Integer.Properties using (+-assoc)
+open import Data.Integer.Properties using (+-assoc; +-comm; +-0-abelianGroup)
 open import Data.Nat.Base using (ℕ)
 open import Data.Vec.Functional using ([]; _∷_)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≗_; sym; trans; cong; cong₂; module ≡-Reasoning)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; sym; trans; cong; cong₂; subst)
 
 open import Pacioli.Accounting using (module Columns)
 open import Pacioli.Core using (Orientation; DB; CB; _//_; debit; credit)
@@ -65,6 +65,12 @@ module Financial where
       profit-earned : profit activity ≡ revenue activity - expenses activity
       roll-forward : equity closing ≡ equity opening + directEquity + profit activity
       closing-balances : Balances closing
+
+  -- Recover the period's five signed movements without the journal or even
+  -- the direct equity line. Both positions are needed to remove the past.
+  reconstruct : BalanceSheet → IncomeStatement → BalanceSheet → Role → ℤ
+  reconstruct o p c = (assets c - assets o) ∷ (liabilities c - liabilities o) ∷
+    (equity c - equity o - profit p) ∷ revenue p ∷ expenses p ∷ []
 
   module Totals (m : ℕ) where
     open Reporting m
@@ -191,26 +197,65 @@ module Financial where
     period start change finish u = statements (balanceSheet start u) (performance change u)
       (capital change u) (balanceSheet finish u)
 
-    linked : ∀ start change finish →
-      (∀ a → Five.entries finish a ≡ Five.entries start a ∙ Five.entries change a) →
-      ∀ u → Linked (period start change finish u)
-    linked start change finish added u = record
-      { opening-balances = balances start u
+    -- Keep only the opening position and post this period from zero.
+    carry : BalanceSheet → Five.Ledger → Fin m → Statements
+    carry o change u = statements o (performance change u) (capital change u)
+      (position (assets o + assets d) (liabilities o + liabilities d) (equity o + equity d))
+      where d = balanceSheet change u
+
+    carry-linked : ∀ o → Balances o → ∀ change u → Linked (carry o change u)
+    carry-linked o ok change u = record
+      { opening-balances = ok
       ; profit-earned = earned change u
-      ; roll-forward = begin
-          net finish                 ≡⟨ cong (λ t → readVector CB t u) columns ⟩
-          readVector CB (e start ∙ e change) u
-                                     ≡⟨ Credit.∙-homo (e start) (e change) u ⟩
-          net start + net change     ≡⟨ cong (net start +_) (equity-split change u) ⟩
-          net start + (k + p)        ≡⟨ +-assoc (net start) k p ⟨
-          net start + k + p          ∎
-      ; closing-balances = balances finish u
+      ; roll-forward = trans (cong (equity o +_) (equity-split change u))
+          (sym (+-assoc (equity o) (capital change u) (profit (performance change u))))
+      ; closing-balances = trans (cong₂ _+_ ok (balances change u))
+          (medial (liabilities o) (equity o) (liabilities d) (equity d))
       }
       where
-      open ≡-Reasoning
-      e = λ b → Three.entries (sheet b) 2F
-      net = λ b → equity (balanceSheet b u)
-      k = capital change u
-      p = profit (performance change u)
-      columns = trans (collect-cong toSheet added 2F)
-        (collect-∙ toSheet (Five.entries start) (Five.entries change) 2F)
+      d = balanceSheet change u
+      open import Algebra.Properties.CommutativeSemigroup
+        (AbelianGroup.commutativeSemigroup +-0-abelianGroup) using (medial)
+
+    module _ (start change finish : Five.Ledger)
+      (added : ∀ a → Five.entries finish a ≡ Five.entries start a ∙ Five.entries change a)
+      (u : Fin m) where
+      private
+        o = balanceSheet start u
+        d = balanceSheet change u
+        c = balanceSheet finish u
+        p = performance change u
+
+        line = λ b j → Three.entries (sheet b) j
+        posted : ∀ side j → readVector side (line finish j) u ≡
+          readVector side (line start j) u + readVector side (line change j) u
+        posted side j = trans (cong (λ t → readVector side t u) columns)
+          (V.ToℤᵛGroup.IsGroupIsomorphism.∙-homo (V.reading-iso side) (line start j) (line change j) u)
+          where
+          columns = trans (collect-cong toSheet added j)
+            (collect-∙ toSheet (Five.entries start) (Five.entries change) j)
+
+      carried : period start change finish u ≡ carry o change u
+      carried = cong (statements o p (capital change u))
+        (cong₂ (λ f z → f z) (cong₂ position (posted DB 0F) (posted CB 1F)) (posted CB 2F))
+
+      linked : Linked (period start change finish u)
+      linked = subst Linked (sym carried) (carry-linked o (balances start u) change u)
+
+      private
+        open import Algebra.Properties.AbelianGroup +-0-abelianGroup using (x≈z//y)
+
+        delta : ∀ a b z → z ≡ a + b → z - a ≡ b
+        delta a b z eq = sym (x≈z//y b a z (trans (+-comm b a) (sym eq)))
+
+      -- The converse: two balance sheets and the intervening income
+      -- statement recover precisely the net amounts posted to the five roles.
+      recovered : ∀ r → reconstruct o p c r ≡ Five.decode Roles.normal (Five.entries change) r u
+      recovered 0F = trans (delta (assets o) (assets d) (assets c) (posted DB 0F))
+        (cong (λ t → readVector DB t u) (sheet-lines (Five.entries change) 0F))
+      recovered 1F = trans (delta (liabilities o) (liabilities d) (liabilities c) (posted CB 1F))
+        (cong (λ t → readVector CB t u) (sheet-lines (Five.entries change) 1F))
+      recovered 2F = trans (cong (_- profit p) (delta (equity o) (equity d) (equity c) (posted CB 2F)))
+        (sym (x≈z//y (capital change u) (profit p) (equity d) (sym (equity-split change u))))
+      recovered 3F = cong (λ t → readVector CB t u) (income-lines (Five.entries change) 1F)
+      recovered 4F = cong (λ t → readVector DB t u) (income-lines (Five.entries change) 2F)

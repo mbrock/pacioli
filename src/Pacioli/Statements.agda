@@ -9,14 +9,15 @@ import Data.Integer.Show as Int
 open import Data.List.Base using (List; length; map; lookup; filter; allFin)
 open import Data.List.NonEmpty.Base using (List⁺)
 open import Data.String.Base using (String; padLeft; padRight) renaming (_++_ to _<>_)
-open import Relation.Binary.PropositionalEquality.Core using (trans)
+open import Relation.Binary.PropositionalEquality.Core using (_≡_; _≗_; trans)
 
 open import Pacioli.Financial using (module Financial)
 open import Pacioli.Ledger using (module Bookkeeping)
 open import Pacioli.Reporting using (module Reporting)
 open import Pacioli.Reports public
 
-open Financial public using (Role; BalanceSheet; IncomeStatement; Statements; Linked; position; income; statements)
+open Financial public using (Role; BalanceSheet; IncomeStatement; Statements; Linked;
+  position; income; statements; reconstruct)
 open Financial.Roles public using (asset; liability; capital; revenue; expense)
 open Name using (index)
 
@@ -49,6 +50,33 @@ record Layout (source : Chart) : Set where
     at (x ∷ xs) zero = Item.role x
     at (x ∷ xs) (suc i) = at xs i
 
+  private
+    m = length (Chart.units source)
+    module Lines = View report
+
+  five : Lines.Journal → Bookkeeping.Ledger m 5
+  five js = Reporting.Along.ledger m role (Lines.close js)
+
+-- For the summary alone, the earlier journal can be replaced by its
+-- balance sheet in each commodity. The detailed lines still need the books.
+record Snapshot {source : Chart} (layout : Layout source) : Set where
+  constructor snapshot
+  field
+    sheet : Books.Commodity source → BalanceSheet
+    balanced : ∀ u → Financial.Balances (sheet u)
+
+module _ {source : Chart} {layout : Layout source} (saved : Snapshot layout)
+  (during : Books.Journal source) where
+  private
+    module F = Financial.Totals (length (Chart.units source))
+    change = Layout.five layout (View.project (Layout.report layout) during)
+
+  carry : Books.Commodity source → Statements
+  carry u = F.carry (Snapshot.sheet saved u) change (index u)
+
+  carry-linked : ∀ u → Linked (carry u)
+  carry-linked u = F.carry-linked (Snapshot.sheet saved u) (Snapshot.balanced saved u) change (index u)
+
 -- The journal boundary selects the period. The label only names it.
 module ForPeriod {source : Chart} (layout : Layout source) (label : String)
   (before during : Books.Journal source) where
@@ -60,25 +88,40 @@ module ForPeriod {source : Chart} (layout : Layout source) (label : String)
   toDate = broughtForward ++ movements
 
   private
-    open Layout layout using (role)
+    open Layout layout using (role; five)
     open Chart Lines.target using (accounts; units)
     open Books source using (Commodity)
     m = length units
     module F = Financial.Totals m
+    module B = Bookkeeping m 5
     module L = Bookkeeping m (length accounts)
     open Reporting m
 
-    five : Lines.Journal → Bookkeeping.Ledger m 5
-    five js = Along.ledger role (Lines.close js)
+    start = five broughtForward
+    change = five movements
+    finish = five toDate
+    added : ∀ i → B.entries finish i ≡ B.entries start i Gross.∙ B.entries change i
+    added i = trans (collect-cong role (Lines.close-sum broughtForward movements) i)
+      (collect-∙ role (L.entries (Lines.close broughtForward)) (L.entries (Lines.close movements)) i)
 
   figures : Commodity → Statements
-  figures u = F.period (five broughtForward) (five movements) (five toDate) (index u)
+  figures u = F.period start change finish (index u)
 
   linked : ∀ u → Linked (figures u)
-  linked u = F.linked (five broughtForward) (five movements) (five toDate)
-    (λ i → trans (collect-cong role (Lines.close-sum broughtForward movements) i)
-      (collect-∙ role (L.entries (Lines.close broughtForward)) (L.entries (Lines.close movements)) i))
-    (index u)
+  linked u = F.linked start change finish added (index u)
+
+  openingSheet closingSheet : Snapshot layout
+  openingSheet = snapshot (λ u → Statements.opening (figures u)) (λ u → Linked.opening-balances (linked u))
+  closingSheet = snapshot (λ u → Statements.closing (figures u)) (λ u → Linked.closing-balances (linked u))
+
+  carried : ∀ u → figures u ≡ carry openingSheet during u
+  carried u = F.carried start change finish added (index u)
+
+  net : Commodity → Role → ℤ
+  net u r = B.decode Financial.Roles.normal (B.entries change) r (index u)
+
+  recovered : ∀ u → let open Statements (figures u) in reconstruct opening activity closing ≗ net u
+  recovered u = F.recovered start change finish added (index u)
 
   private
     details : Role → (String → Lines.AccountName → String) → List String
